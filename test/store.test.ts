@@ -33,15 +33,15 @@ test("events come back in chronological order", () => {
 	);
 });
 
-test("the same meeting on many calendars collapses to one, counted", () => {
+test("the same event on many calendars collapses to one, counted", () => {
 	const copies = ["Alice", "Bob", "Carol", "Dave"].map((calName) => raw(600, { calName }));
-	copies.push(raw(600, { calName: "Dave2", title: "SprintReview" })); // same meeting, no space
+	copies.push(raw(600, { calName: "Dave2", title: "SprintReview" })); // same event, no space
 	const out = shapeEvents(copies, cfg({ dedupe: true }), NOW);
 	assert.equal(out.length, 1, "five copies become one entry");
 	assert.equal(out[0]!.mergedCount, 5);
 });
 
-test("a different meeting at the same time is not collapsed into it", () => {
+test("a different event at the same time is not collapsed into it", () => {
 	const out = shapeEvents([raw(600), raw(600, { title: "Ops Daily", calName: "Team" })], cfg(), NOW);
 	assert.equal(out.length, 2);
 });
@@ -57,7 +57,7 @@ test("events marked Free are dropped only while that filter is on", () => {
 	assert.equal(shapeEvents(events, cfg({ hideFree: false }), NOW).length, 2);
 });
 
-test("showRunning decides whether a meeting in progress stays in the list", () => {
+test("showRunning decides whether an event in progress stays in the list", () => {
 	const events = [raw(-600, { title: "Ops Daily" }), raw(1_800, { title: "Sprint Review" })];
 
 	const shown = shapeEvents(events, cfg({ showRunning: true }), NOW);
@@ -110,7 +110,7 @@ test("invitations you declined never show; maybe and unanswered ones do, marked 
 	);
 });
 
-test("the same meeting on two calendars, accepted on one, is not marked unsure", () => {
+test("the same event on two calendars, accepted on one, is not marked unsure", () => {
 	const [merged] = shapeEvents(
 		[raw(600, { calName: "Shared", rsvp: "pending" }), raw(600, { calName: "Mine", rsvp: "accepted" })],
 		cfg(),
@@ -123,7 +123,7 @@ test("the same meeting on two calendars, accepted on one, is not marked unsure",
 test("each dial sees only its own calendars, not the shared union", () => {
 	// One probe serves every dial by querying the union of their selections, so
 	// the per-dial narrowing has to happen here. Without it a second dial
-	// silently showed the first dial's meetings.
+	// silently showed the first dial's events.
 	const union = [
 		raw(600, { calId: "work", title: "Sprint Review" }),
 		raw(1_200, { calId: "private", title: "Dentist" }),

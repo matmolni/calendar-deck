@@ -156,12 +156,12 @@ const BACKOFF = [5_000, 10_000, 30_000, 60_000];
 
 /**
  * Turn a raw probe result into what the dial shows: drop what the settings
- * exclude, collapse the same meeting appearing on several calendars, and sort
+ * exclude, collapse the same event appearing on several calendars, and sort
  * chronologically. Pure, so the filtering rules are testable on their own.
  *
  * Duplicates are keyed on start time plus a normalised title, which collapses
  * "Sprint Review" x7 and "SprintReview" into one entry. It cannot collapse the
- * same meeting under genuinely different titles, and nothing could.
+ * same event under genuinely different titles, and nothing could.
  *
  * Invitations you declined are dropped outright, and so are events that have
  * ended since the last read (the read only fetches from "now" on, so they
@@ -190,7 +190,7 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 		const hit = byKey.get(key);
 		if (hit) {
 			hit.mergedCount += 1;
-			// The same meeting on two calendars: an answered copy outranks an unsure one.
+			// The same event on two calendars: an answered copy outranks an unsure one.
 			if (isUnsure(hit) && !isUnsure(e)) hit.rsvp = e.rsvp;
 		} else byKey.set(key, { ...e, mergedCount: 1 });
 	}
@@ -200,7 +200,7 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 /**
  * The calendars a freshly placed dial or key starts with: an empty selection
  * means "all calendars", which on a machine with delegated colleague calendars
- * surfaces other people's meetings. Own = writable and not a delegated
+ * surfaces other people's events. Own = writable and not a delegated
  * "Name (Name)" share; falls back to everything when nothing qualifies.
  */
 export function defaultCalendarIds(calendars: CalendarInfo[]): string[] {
@@ -209,11 +209,11 @@ export function defaultCalendarIds(calendars: CalendarInfo[]): string[] {
 }
 
 /**
- * With NEXT_MEETING_SANDBOX=1 (the e2e run) the store never starts osascript:
+ * With CALENDAR_DECK_SANDBOX=1 (the e2e run) the store never starts osascript:
  * every probe reports "access not yet granted", so tests neither read the real
  * calendar nor raise the permission prompt. Fixtures supply the events.
  */
-const SANDBOX = process.env.NEXT_MEETING_SANDBOX === "1";
+const SANDBOX = process.env.CALENDAR_DECK_SANDBOX === "1";
 
 type Probe = Record<string, unknown> & { ok?: unknown; mode?: unknown };
 
@@ -566,7 +566,7 @@ export class CalendarStore {
 	#armBoundary(): void {
 		clearTimeout(this.#boundaryTimer);
 		const now = this.now();
-		// Every event's edges, not just the first's: an overlapping meeting
+		// Every event's edges, not just the first's: an overlapping event
 		// starting or ending changes the list (and chimes) just the same.
 		const edges = this.#state.events
 			.flatMap((e) => [e.start * 1000 + 1_000, e.end * 1000 + 1_000])

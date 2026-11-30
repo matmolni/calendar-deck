@@ -6,7 +6,7 @@ import path from "node:path";
 import url from "node:url";
 
 const isWatching = !!process.env.ROLLUP_WATCH;
-const sdPlugin = "com.matmolni.next-meeting.sdPlugin";
+const sdPlugin = "com.matmolni.calendar-deck.sdPlugin";
 
 /** @type {import('rollup').RollupOptions} */
 const config = {
@@ -22,7 +22,7 @@ const config = {
 			name: "watch-externals",
 			buildStart: function () {
 				this.addWatchFile(`${sdPlugin}/manifest.json`);
-				this.addWatchFile(`${sdPlugin}/layouts/next-meeting.json`);
+				this.addWatchFile(`${sdPlugin}/layouts/next-event.json`);
 				this.addWatchFile(`${sdPlugin}/scripts/calendar.js`);
 			},
 		},

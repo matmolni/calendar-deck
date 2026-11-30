@@ -1,0 +1,69 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "CalendarDeck",
+	"Version": "0.1.0.0",
+	"Author": "Máté Molnár, René Reimann",
+	"Description": "Your calendar on Stream Deck: the next events from the macOS Calendar, with a live countdown, on keys and Stream Deck + dials. Place several keys side by side and they show the following events in order. Hold a key, or press the dial, to join an online meeting. Reads the macOS Calendar directly, so no calendar feed URLs are needed.",
+	"Category": "CalendarDeck",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"Icon": "imgs/plugin/marketplace",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		}
+	],
+	"Nodejs": {
+		"Version": "24",
+		"Debug": "enabled"
+	},
+	"UUID": "com.matmolni.calendar-deck",
+	"Actions": [
+		{
+			"Name": "Next Event Dial",
+			"UUID": "com.matmolni.calendar-deck.dial",
+			"Icon": "imgs/actions/next-event/icon",
+			"Tooltip": "Next calendar event with a countdown. Rotate to browse upcoming events, press to join its meeting link.",
+			"Controllers": [
+				"Encoder"
+			],
+			"PropertyInspectorPath": "ui/next-event.html",
+			"States": [
+				{
+					"Image": "imgs/actions/next-event/icon"
+				}
+			],
+			"Encoder": {
+				"layout": "layouts/next-event.json",
+				"TriggerDescription": {
+					"Rotate": "Browse events",
+					"Push": "Join meeting"
+				}
+			}
+		},
+		{
+			"Name": "Next Event",
+			"UUID": "com.matmolni.calendar-deck.key",
+			"Icon": "imgs/actions/next-event/icon",
+			"Tooltip": "Next calendar event with a countdown. Place several side by side and they show the following events in order. Hold to join its meeting.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"PropertyInspectorPath": "ui/next-event.html",
+			"States": [
+				{
+					"Image": "imgs/actions/next-event-key/key",
+					"ShowTitle": false
+				}
+			]
+		}
+	],
+	"URL": "https://github.com/matmolni/calendar-deck"
+}

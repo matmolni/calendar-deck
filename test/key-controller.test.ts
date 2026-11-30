@@ -170,7 +170,7 @@ test("a tap does nothing: it is reserved for a later action", async () => {
 	assert.equal(k.images.length, before, "the key is not redrawn");
 });
 
-test("holding a later key joins that key's meeting, or opens Calendar when it has no link", async () => {
+test("holding a later key joins its event's meeting, or opens Calendar when it has no link", async () => {
 	const [k1, k2] = [key(0), key(1)];
 	keys.add("k1", k1, configured);
 	keys.add("k2", k2, configured);
@@ -276,7 +276,7 @@ function overlapping(): MergedEvent[] {
 	return [{ ...a, end: a.start + 3600 }, ev("b", 5, "Vendor Call"), ev("c", 5, "Interview")];
 }
 
-test("a single key keeps the running meeting, and says +N once others start alongside it", () => {
+test("a single key keeps the running event, and says +N once others start alongside it", () => {
 	store.state = { ...store.state, events: overlapping() };
 	const k = key(0);
 	keys.add("k", k, configured);
@@ -289,7 +289,7 @@ test("a single key keeps the running meeting, and says +N once others start alon
 	assert.match(k.last(), />\+2</);
 });
 
-test("in a row, only the last key shows +N, and only for meetings no key has room for", () => {
+test("in a row, only the last key shows +N, and only for events no key has room for", () => {
 	store.state = { ...store.state, events: overlapping() };
 	mock.timers.tick(5 * 60_000);
 	const [k1, k2] = [key(0), key(1)];
@@ -299,14 +299,14 @@ test("in a row, only the last key shows +N, and only for meetings no key has roo
 	assert.match(k2.last(), />\+1</);
 	const k3 = key(2);
 	keys.add("k3", k3, configured);
-	assert.doesNotMatch(k2.last(), />\+\d</, "with a third key every meeting has one");
+	assert.doesNotMatch(k2.last(), />\+\d</, "with a third key every event has one");
 	assert.doesNotMatch(k3.last(), />\+\d</);
 });
 
 test("every start chimes, including one the key does not show, and starts together chime once", () => {
 	store.state = { ...store.state, events: overlapping() };
 	keys.add("k", key(0), { ...configured, sound: true, soundName: "Glass" });
-	assert.deepEqual(played, [], "the running meeting started before the plugin");
+	assert.deepEqual(played, [], "the running event started before the plugin");
 	mock.timers.tick(5 * 60_000 + 1_000);
 	keys.render();
 	assert.deepEqual(played, ["Glass"], "B and C start together: one chime");
@@ -314,7 +314,7 @@ test("every start chimes, including one the key does not show, and starts togeth
 	assert.deepEqual(played, ["Glass"], "and only once");
 });
 
-test("with running meetings hidden, a start still chimes", () => {
+test("with running events hidden, a start still chimes", () => {
 	store.state = { ...store.state, events: [ev("a", 1, "Standup")] };
 	keys.add("k", key(0), { ...configured, sound: true, showRunning: false });
 	mock.timers.tick(61_000);

@@ -7,7 +7,7 @@
  *
  *   npm run e2e
  *
- * The plugin runs with NEXT_MEETING_SANDBOX=1: it never starts osascript, so
+ * The plugin runs with CALENDAR_DECK_SANDBOX=1: it never starts osascript, so
  * it neither reads the real calendar nor raises the permission prompt, and it
  * never opens apps or plays sounds. Events come from the fixture deep links.
  *
@@ -96,7 +96,7 @@ const host = new FakeStreamDeck({
 		HOME: homedir(),
 		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
 		TMPDIR: process.env.TMPDIR ?? "/tmp",
-		NEXT_MEETING_SANDBOX: "1",
+		CALENDAR_DECK_SANDBOX: "1",
 	},
 	devices: [STREAM_DECK_15, STREAM_DECK_PLUS],
 });
@@ -194,24 +194,24 @@ try {
 		check("a key two hours out is not repainted", host.imageCounts.get("k1") === slow, `${slow} → ${host.imageCounts.get("k1")}`);
 	});
 
-	await phase("a running meeting", async () => {
+	await phase("a running event", async () => {
 		fixture("running");
 		await host.waitFor(() => shows("k2", ["NOW"]), 3000, "NOW");
 		check("the first key says NOW and the time left", shows("k2", ["NOW"]) && text("k2").includes(">left<"));
-		check("the next key shows the meeting after it", text("k3").includes(">Refinement<"));
+		check("the next key shows the event after it", text("k3").includes(">Refinement<"));
 		const feedback = host.messagesFromPlugin("setFeedback").filter((m) => m.msg.context === "dial");
 		check("the dial still renders, the same event", feedback.some((m) => JSON.stringify(m.msg.payload).includes("Ops Daily")));
 		board("05-running", "fixture=running");
 	});
 
-	await phase("overlapping meetings and unsure invitations", async () => {
+	await phase("overlapping events and unsure invitations", async () => {
 		fixture("overlap");
 		await host.waitFor(() => shows("k3", ["Vendor Call"]) && text("k1").includes(">+1<"), 3000, "overlap fixture");
 		const plus = (c) => text(c).match(/>\+(\d+)</)?.[1];
-		check("a row of three shows the first three running meetings", shows("k3", ["Vendor Call"]) && text("k1").includes(">Interview<"));
+		check("a row of three shows the first three running events", shows("k3", ["Vendor Call"]) && text("k1").includes(">Interview<"));
 		check("its last key counts the one it has no room for", plus("k1") === "1", plus("k1"));
 		check("the other keys in the row carry no count", !plus("k2") && !plus("k3"));
-		check("a single key counts every running meeting it hides", plus("solo") === "3", plus("solo"));
+		check("a single key counts every running event it hides", plus("solo") === "3", plus("solo"));
 		check("an unanswered invitation is striped", text("k3").includes("M-135 144L9 0"));
 		check("an accepted one is not", !text("k2").includes("M-135 144L9 0"));
 		check("a declined invitation shows nowhere", ["k1", "k2", "k3", "solo", "plus-key"].every((c) => !text(c).includes("Board Prep")));

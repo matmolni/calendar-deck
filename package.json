@@ -1,17 +1,17 @@
 {
-	"name": "streamdeck-next-meeting",
+	"name": "calendar-deck",
 	"version": "0.1.0",
-	"description": "Stream Deck + dial showing the next event from the local macOS Calendar with the time left until it starts. Rotate to browse upcoming events, press to join the meeting.",
+	"description": "CalendarDeck: your macOS Calendar on Stream Deck keys and Stream Deck + dials, counting down to the next events.",
 	"type": "module",
 	"private": true,
 	"license": "MIT",
 	"scripts": {
 		"build": "rollup -c",
 		"watch": "rollup -c -w --watch.onEnd=\"node scripts/reload.mjs\"",
-		"validate": "streamdeck validate com.matmolni.next-meeting.sdPlugin",
+		"validate": "streamdeck validate com.matmolni.calendar-deck.sdPlugin",
 		"test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
 		"preview": "tsc -p tsconfig.test.json && node .test-build/test/preview.js",
-		"link": "npm run build && streamdeck link com.matmolni.next-meeting.sdPlugin",
+		"link": "npm run build && streamdeck link com.matmolni.calendar-deck.sdPlugin",
 		"restart": "node scripts/reload.mjs",
 		"reload": "npm run build && node scripts/reload.mjs",
 		"e2e": "npm run build && node scripts/e2e/run.mjs",
@@ -38,13 +38,13 @@
 		"@elgato/utils": "^0.6.1"
 	},
 	"author": "Máté Molnár (https://github.com/matmolni), based on work by René Reimann (https://github.com/derpixler)",
-	"homepage": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical#readme",
+	"homepage": "https://github.com/matmolni/calendar-deck#readme",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical.git"
+		"url": "git+https://github.com/matmolni/calendar-deck.git"
 	},
 	"bugs": {
-		"url": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical/issues"
+		"url": "https://github.com/matmolni/calendar-deck/issues"
 	},
 	"keywords": [
 		"stream-deck",
@@ -55,7 +55,7 @@
 		"calendar",
 		"eventkit",
 		"ical",
-		"meetings",
+		"events",
 		"dial",
 		"encoder"
 	]

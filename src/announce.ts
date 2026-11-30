@@ -2,12 +2,12 @@ import type { MergedEvent } from "./calendar/store.js";
 
 /**
  * Only announce an event whose start was actually witnessed. Without this,
- * every plugin restart during a meeting would replay its sound.
+ * every plugin restart during an event would replay its sound.
  */
 const ANNOUNCE_WINDOW_MS = 60_000;
 
 /**
- * Starts this close together get one chime: two meetings at 10:00, or the
+ * Starts this close together get one chime: two events at 10:00, or the
  * same start seen by a dial and a key, would otherwise play over each other.
  */
 const CHIME_GAP_MS = 5_000;
@@ -15,7 +15,7 @@ const CHIME_GAP_MS = 5_000;
 /**
  * Chimes for every event start, once, however many dials and keys show it.
  * Shared by the dial action and the key controller, so a dial and a key that
- * see the same meeting do not both play the sound.
+ * see the same event do not both play the sound.
  */
 export class Announcer {
 	#announced = new Set<string>();

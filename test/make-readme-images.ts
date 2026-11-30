@@ -1,7 +1,7 @@
 /**
  * Draws the pictures in README.md with the plugin's own renderers: the key
  * faces come from keySvg(), the dial from buildFeedback() laid out with
- * layouts/next-meeting.json. Rerun after changing how keys or the dial look:
+ * layouts/next-event.json. Rerun after changing how keys or the dial look:
  *
  *   npm run docs:images
  *
@@ -17,7 +17,7 @@ import { type KeyEventView, keySvg, type KeyView } from "../src/render/key.js";
 import { buildFeedback } from "../src/render/strip.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PLUGIN = join(ROOT, "com.matmolni.next-meeting.sdPlugin");
+const PLUGIN = join(ROOT, "com.matmolni.calendar-deck.sdPlugin");
 const OUT = join(ROOT, "docs", "images");
 
 // A fixed moment, in a zone without an offset in March, so the pictures are
@@ -91,7 +91,7 @@ type LayoutItem = {
 	bar_fill_c?: string;
 };
 
-const layout = (JSON.parse(readFileSync(join(PLUGIN, "layouts", "next-meeting.json"), "utf8")) as { items: LayoutItem[] }).items;
+const layout = (JSON.parse(readFileSync(join(PLUGIN, "layouts", "next-event.json"), "utf8")) as { items: LayoutItem[] }).items;
 const signalPng = `data:image/png;base64,${readFileSync(join(PLUGIN, "imgs", "signal.png")).toString("base64")}`;
 
 /** Cuts text to the width of its cell, with an ellipsis, as the strip does. */
@@ -202,7 +202,7 @@ write(
 write(
 	"dial",
 	dialRow([
-		{ state: ready([event(130, "1:1 with Lead", { calName: "Work" })]), label: "next meeting" },
+		{ state: ready([event(130, "1:1 with Lead", { calName: "Work" })]), label: "next event" },
 		{ state: ready([event(8.5, "Sprint Review", { calName: "Team", mergedCount: 8 })]), label: "within 15 min" },
 		{ state: ready([event(-0.5, "Sprint Review", { calName: "Team" })]), label: "just started" },
 		{ state: ready([event(-12, "Ops Daily", { minutes: 45, calName: "Work" })]), label: "running" },

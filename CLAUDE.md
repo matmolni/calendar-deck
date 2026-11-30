@@ -1,7 +1,7 @@
 # Working in this repo
 
-Next Meeting: Stream Deck keys and a Stream Deck + dial showing the macOS
-Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
+CalendarDeck: Stream Deck keys (Next Event) and a Stream Deck + dial (Next
+Event Dial) showing the macOS Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
 derpixler's dial plugin; the keys follow the conventions of
 ~/Projects/StreamDeck/streamdeck-plugin-template (read its docs/GUIDE.md before
 designing keys). README.md is for users: features and install only. Development
@@ -17,7 +17,7 @@ notes belong here.
   dial look: the action icon and the README pictures (`docs/images/`) are drawn
   by the real renderers.
 - `npm run validate` after editing the manifest or the dial layout.
-- `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.nextMeeting` API.
+- `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.calendarDeck` API.
 - `npm run preview` prints what the dial would show now.
 - `npm run reload` builds and restarts the plugin, checking a new process
   started (`streamdeck restart` does nothing on Stream Deck 8). `npm run watch`
@@ -33,9 +33,9 @@ notes belong here.
 - Gestures: a hold (`LONG_PRESS_MS`) joins and fires on key-down; a tap is
   reserved and must stay a no-op until an action is agreed for it.
 - The key controller (`src/keys/controller.ts`) owns key state and drawing;
-  `src/actions/next-meeting-key.ts` only forwards events.
+  `src/actions/next-event-key.ts` only forwards events.
 - Side effects on the Mac go through `src/system.ts`; calendar reads through
-  `CalendarStore`. Both honour `NEXT_MEETING_SANDBOX=1`, which e2e sets: tests
+  `CalendarStore`. Both honour `CALENDAR_DECK_SANDBOX=1`, which e2e sets: tests
   must never read the real calendar, raise the TCC prompt or open apps.
 - Do not run `npm run link`, `reload`, `restart` or `watch` without being
   asked: that changes the live deck.
@@ -45,7 +45,7 @@ notes belong here.
 - One probe serves every key and dial: the store queries the union of their
   calendar selections, and each narrows it with `shapeEvents()` (calendars,
   Free, declined, ended, running, duplicates). Skipping that narrowing shows
-  one dial another's meetings.
+  one dial another's events.
 - Rows: keys on one device with the same `groupKey` (calendars, dedupe,
   hideFree, showRunning) count off events in reading order (`assignSlots`).
   `ROW_SETTINGS` changes propagate to the row in `updateSettings`; calendars
@@ -79,7 +79,7 @@ notes belong here.
 
 ## Debugging on a real deck
 
-Deep links (`open "streamdeck://plugins/message/com.matmolni.next-meeting/<cmd>"`):
+Deep links (`open "streamdeck://plugins/message/com.matmolni.calendar-deck/<cmd>"`):
 
 - `fixture=<name>`: `sequence`, `imminent`, `starting`, `running`, `overlap`,
   `invites`, `empty`, `stale`, `denied`, `consent`, `probe-error`. Freezes the
@@ -92,9 +92,9 @@ Deep links (`open "streamdeck://plugins/message/com.matmolni.next-meeting/<cmd>"
 Probe directly (needs Calendar access for the terminal; `status` never prompts):
 
 ```sh
-P=com.matmolni.next-meeting.sdPlugin/scripts/calendar.js
+P=com.matmolni.calendar-deck.sdPlugin/scripts/calendar.js
 CALX_MODE=status osascript -l JavaScript $P
 CALX_MODE=query CALX_DAYS=7 osascript -l JavaScript $P | jq '.events[:5]'
 ```
 
-Logs: `com.matmolni.next-meeting.sdPlugin/logs/`.
+Logs: `com.matmolni.calendar-deck.sdPlugin/logs/`.

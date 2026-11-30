@@ -2,11 +2,11 @@ import { execFile } from "node:child_process";
 
 /**
  * Side effects on the person's Mac: opening apps and System Settings, playing
- * a sound. With NEXT_MEETING_SANDBOX=1 (the e2e run) they are logged instead,
+ * a sound. With CALENDAR_DECK_SANDBOX=1 (the e2e run) they are logged instead,
  * so tests never open Calendar.app or make noise. Absolute paths throughout:
  * plugins run with a minimal, launchd-like PATH.
  */
-const SANDBOX = process.env.NEXT_MEETING_SANDBOX === "1";
+const SANDBOX = process.env.CALENDAR_DECK_SANDBOX === "1";
 
 export const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars";
 const SOUNDS_DIR = "/System/Library/Sounds";

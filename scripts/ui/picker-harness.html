@@ -8,7 +8,7 @@
 </style>
 <!--
 	Plays the property inspector for ui/calendars.html: a fake
-	window.nextMeeting with many calendars, the picker embedded as an iframe
+	window.calendarDeck with many calendars, the picker embedded as an iframe
 	(it falls back to window.parent), then a scripted run whose results land in
 	<pre id="results"> for scripts/ui/check-picker.mjs to read.
 -->
@@ -32,7 +32,7 @@
 	const calls = [];
 	const listeners = new Set();
 	const state = { calendarIds: ["w-cal", "g-main"], authKind: "ready", listLoaded: true, controller: "Keypad", rowSize: 3 };
-	window.nextMeeting = {
+	window.calendarDeck = {
 		snapshot: () => ({ ...state, calendars: calendars.map((c) => ({ ...c })), calendarIds: [...state.calendarIds] }),
 		setCalendarIds(ids, opts) {
 			state.calendarIds = Array.from(ids);
@@ -93,5 +93,5 @@
 		document.getElementById("results").textContent = JSON.stringify(results);
 		document.title = "done";
 	};
-	frame.src = "../../com.matmolni.next-meeting.sdPlugin/ui/calendars.html";
+	frame.src = "../../com.matmolni.calendar-deck.sdPlugin/ui/calendars.html";
 </script>

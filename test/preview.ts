@@ -23,7 +23,7 @@ const logger = {
 } as unknown as ConstructorParameters<typeof CalendarStore>[1];
 
 const script = fileURLToPath(
-	new URL("../../com.matmolni.next-meeting.sdPlugin/scripts/calendar.js", import.meta.url),
+	new URL("../../com.matmolni.calendar-deck.sdPlugin/scripts/calendar.js", import.meta.url),
 );
 const pages = Number(process.argv[2] ?? 3);
 const everything = process.argv[3] === "all";

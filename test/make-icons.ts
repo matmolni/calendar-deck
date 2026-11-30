@@ -24,7 +24,7 @@ const svg = keySvg({
 	hasLink: true,
 	event: {
 		id: "icon",
-		title: "Next meeting",
+		title: "Next event",
 		start,
 		end: start + 1800,
 		dayStart,
@@ -38,7 +38,7 @@ const svg = keySvg({
 	},
 });
 const out = fileURLToPath(
-	new URL("../../com.matmolni.next-meeting.sdPlugin/imgs/actions/next-meeting-key/key.svg", import.meta.url),
+	new URL("../../com.matmolni.calendar-deck.sdPlugin/imgs/actions/next-event-key/key.svg", import.meta.url),
 );
 writeFileSync(out, svg + "\n");
 console.log(`wrote ${out}`);

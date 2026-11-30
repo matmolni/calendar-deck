@@ -65,7 +65,7 @@ test("JOIN only appears when there is a link to join", () => {
 	assert.ok(!texts(keySvg(view(-10, { hasLink: false }))).includes("JOIN"));
 });
 
-test("a running meeting says NOW and how long is left", () => {
+test("a running event says NOW and how long is left", () => {
 	const t = texts(keySvg(view(-18)));
 	assert.ok(t.includes("NOW"), t.join("|"));
 	assert.ok(t.includes("12m") && t.includes("left"), t.join("|"));
@@ -117,12 +117,12 @@ test("all text is at least 16 units, legible on a 72 px key", () => {
 
 test("titles wrap at spaces into two lines and are cut after that", () => {
 	assert.deepEqual(titleLines("Sprint Review"), ["Sprint", "Review"]);
-	assert.deepEqual(titleLines("Next meeting"), ["Next meeting"]);
+	assert.deepEqual(titleLines("Next event"), ["Next event"]);
 	assert.deepEqual(titleLines("Quarterly planning with the platform team"), ["Quarterly", "planning…"]);
 	assert.deepEqual(titleLines("Supercalifragilistic"), ["Supercalifr…"]);
 });
 
-test("time left rounds up, so a meeting never shows 0m while it runs", () => {
+test("time left rounds up, so an event never shows 0m while it runs", () => {
 	assert.equal(leftLabel(30_000), "1m");
 	assert.equal(leftLabel(12 * 60_000), "12m");
 	assert.equal(leftLabel(65 * 60_000), "1h 5m");
@@ -148,7 +148,7 @@ test("an unanswered or maybe invitation is striped; an accepted one is not", () 
 	assert.doesNotMatch(keySvg(view(30)), striped);
 });
 
-test("the row's last key counts the running meetings it has no room for", () => {
+test("the row's last key counts the running events it has no room for", () => {
 	const t = texts(keySvg(view(-5, { more: 2 }, { title: "Quarterly planning review" })));
 	assert.ok(t.includes("+2"), t.join(" | "));
 	assert.ok(t.includes("Quarterly…"), "the title gets one line");

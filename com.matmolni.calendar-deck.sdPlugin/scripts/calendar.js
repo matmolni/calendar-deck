@@ -1,4 +1,4 @@
-// EventKit probe for the Next Meeting Stream Deck plugin.
+// EventKit probe for the CalendarDeck Stream Deck plugin.
 //
 // Run standalone:
 //   CALX_MODE=query CALX_DAYS=7 osascript -l JavaScript scripts/calendar.js | jq

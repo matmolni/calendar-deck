@@ -2,7 +2,7 @@
 <html>
 	<head>
 		<meta charset="utf-8" />
-		<title>Next Meeting</title>
+		<title>CalendarDeck</title>
 		<style>
 			:root {
 				color-scheme: dark;
@@ -117,11 +117,11 @@
 		<h2>Behaviour</h2>
 		<div class="row">
 			<input type="checkbox" id="showRunning" />
-			<label for="showRunning">Keep a meeting that is running now at the front</label>
+			<label for="showRunning">Keep an event that is running now at the front</label>
 		</div>
 		<div class="row">
 			<input type="checkbox" id="sound" />
-			<label for="sound">Play a sound when a meeting starts</label>
+			<label for="sound">Play a sound when an event starts</label>
 		</div>
 		<div class="row">
 			<select id="soundName"></select>
@@ -138,8 +138,8 @@
 			</select>
 		</div>
 		<p class="hint key-only" hidden>
-			Hold the key to join its meeting. Next Meeting keys on the same page with the same calendars and
-			filters form a row: the first shows the next meeting, the others the ones after it, left to
+			Hold the key to join its event's online meeting. Next Event keys on the same page with the same
+			calendars and filters form a row: the first shows the next event, the others the ones after it, left to
 			right, top to bottom. A key you add takes the settings of the key nearest to it.
 		</p>
 
@@ -167,7 +167,7 @@
 			let authKind = "booting";
 			/** Keys sharing this key's row (same device, calendars and filters); 0 for a dial. */
 			let rowSize = 0;
-			/** This key's place in its row, from 1, and how many Next Meeting keys its page has. */
+			/** This key's place in its row, from 1, and how many Next Event keys its page has. */
 			let position = 0;
 			let pageSize = 0;
 			/** False until the plugin reports the calendar list, so we don't persist an empty selection. */
@@ -202,7 +202,7 @@
 			}
 
 			/**
-			 * Keys with the same calendars and filters count off meetings together,
+			 * Keys with the same calendars and filters count off events together,
 			 * as one row; say which row this key is in, and offer to bring the other
 			 * keys on the page into it.
 			 */
@@ -214,11 +214,11 @@
 				const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 				let status;
 				if (rowSize === pageSize) {
-					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Meeting keys on this page have the same settings, so they show the next meetings in turn. Filter, link and sound changes here apply to all of them.`;
+					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link and sound changes here apply to all of them.`;
 				} else if (rowSize === 1) {
-					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows meetings on its own instead of continuing their row.`;
+					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows events on its own instead of continuing their row.`;
 				} else {
-					status = `This is key ${position} of a row of ${rowSize}; filter, link and sound changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} meetings separately.`;
+					status = `This is key ${position} of a row of ${rowSize}; filter, link and sound changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
 				}
 				$("page-status").textContent = status;
 				$("syncPage").hidden = rowSize === pageSize;
@@ -237,7 +237,7 @@
 			// The calendar list can run to dozens of calendars across accounts, too
 			// long for the inspector, so it lives in its own window (calendars.html).
 			// That window has no connection of its own: it reads and writes through
-			// this page via window.opener.nextMeeting, and is closed with this page.
+			// this page via window.opener.calendarDeck, and is closed with this page.
 
 			const listeners = new Set();
 
@@ -251,7 +251,7 @@
 				}
 			}
 
-			window.nextMeeting = {
+			window.calendarDeck = {
 				snapshot() {
 					return {
 						calendars: calendars.map((c) => ({ ...c })),
@@ -288,7 +288,7 @@
 					picker.focus();
 					return;
 				}
-				picker = window.open("calendars.html", "nextMeetingCalendars", "width=560,height=760");
+				picker = window.open("calendars.html", "calendarDeckCalendars", "width=560,height=760");
 			}
 
 			// The picker edits this key's settings, so it goes when this page does.

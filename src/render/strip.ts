@@ -55,7 +55,7 @@ export function signalCanvas(msUntil: number, browsing: boolean, stale: boolean)
 	return { enabled: lit };
 }
 
-/** The evtitle cell, from layouts/next-meeting.json. */
+/** The evtitle cell, from layouts/next-event.json. */
 const TITLE_WIDTH_PX = 192;
 const TITLE_FONT_PX = 18;
 

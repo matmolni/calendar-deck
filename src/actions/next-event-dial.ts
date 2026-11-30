@@ -67,8 +67,8 @@ function clamp(n: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, n));
 }
 
-@action({ UUID: "com.matmolni.next-meeting.dial" })
-export class NextMeeting extends SingletonAction<Settings> {
+@action({ UUID: "com.matmolni.calendar-deck.dial" })
+export class NextEventDial extends SingletonAction<Settings> {
 	readonly #store: CalendarStore;
 	#instances = new Map<string, Inst>();
 	/** ONE timer for the whole class, not one per instance. */
@@ -140,8 +140,8 @@ export class NextMeeting extends SingletonAction<Settings> {
 		this.#instances.set(ev.action.id, inst);
 		streamDeck.logger.trace(`appear action=${ev.action.id} instances=${this.#instances.size}`);
 
-		await ev.action.setFeedbackLayout("layouts/next-meeting.json");
-		await ev.action.setTriggerDescription({ rotate: "Browse events", push: "Open meeting link" });
+		await ev.action.setFeedbackLayout("layouts/next-event.json");
+		await ev.action.setTriggerDescription({ rotate: "Browse events", push: "Join meeting" });
 
 		this.#store.setSelection(ev.action.id, inst.cfg.calendarIds);
 		this.#store.setVisible(true);
@@ -251,7 +251,7 @@ export class NextMeeting extends SingletonAction<Settings> {
 	/**
 	 * First run for this dial: an empty selection means "all calendars", which on
 	 * a machine with delegated colleague calendars surfaces other people's
-	 * meetings. Pick the user's own calendars so a freshly placed dial is useful
+	 * events. Pick the user's own calendars so a freshly placed dial is useful
 	 * straight away. Own = writable and not a delegated "Name (Name)" share.
 	 */
 	async #ensureDefaultSelection(inst: Inst): Promise<void> {

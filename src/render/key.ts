@@ -3,10 +3,10 @@ import { dataUrl, esc, inkOn, KEY } from "../lib/svg.js";
 import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
 
 /**
- * The Next Meeting key face, drawn on the 144-unit canvas (72 px on an MK.2).
+ * The Next Event key face, drawn on the 144-unit canvas (72 px on an MK.2).
  *
  * One big figure says how long is left; a ring round the edge fills as the
- * start approaches and, once the meeting runs, tracks how much of it has gone.
+ * start approaches and, once the event runs, tracks how much of it has gone.
  * The colour bands and the urgency curve are the dial strip's, so a key and a
  * dial read as one plugin. Text is 16 units and up, every colour-coded state
  * carries a word or a figure, and state colours are saturated: pastels wash
@@ -61,7 +61,7 @@ export type KeyEventView = {
 	/** A hold would open a meeting link (not just Calendar.app). */
 	hasLink: boolean;
 	/**
-	 * Meetings running now that no key in the row has room for; drawn as "+N"
+	 * Events running now that no key in the row has room for; drawn as "+N"
 	 * on the row's last key.
 	 */
 	more?: number;
@@ -154,7 +154,7 @@ function stripes(color = STRIPE, opacity = 1): string {
 }
 
 /**
- * "+2" in a pill sitting on the bottom of the ring: meetings running now
+ * "+2" in a pill sitting on the bottom of the ring: events running now
  * that the row has no key for. The title above it gets one line.
  */
 function moreBadge(n: number, fill: string, edge: string): string {
@@ -200,7 +200,7 @@ function noCalendar(color: string): string {
 	);
 }
 
-/** "12m", "1h 5m": time left in a running meeting. */
+/** "12m", "1h 5m": time left in a running event. */
 export function leftLabel(msLeft: number): string {
 	const mins = Math.max(0, Math.ceil(msLeft / 60_000));
 	if (mins < 60) return `${mins}m`;

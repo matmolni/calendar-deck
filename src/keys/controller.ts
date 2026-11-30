@@ -18,7 +18,7 @@ import { PRIVACY_PANE, type System } from "../system.js";
 import { assignSlots, groupKey } from "./sequence.js";
 
 /**
- * The controller for Next Meeting keys (the template's controller pattern):
+ * The controller for Next Event keys (the template's controller pattern):
  * the action only forwards events; this owns every key's settings, its place
  * in a row of keys, its gestures and its image.
  *
@@ -179,7 +179,7 @@ export class KeyController {
 	tap(_id: string): void {}
 
 	/**
-	 * Join the meeting this key shows. Without access, the hold asks for it
+	 * Join the online meeting of the event this key shows. Without access, the hold asks for it
 	 * (or opens Privacy settings once denied); with nothing to join, it says so.
 	 */
 	async hold(id: string): Promise<void> {
@@ -243,7 +243,7 @@ export class KeyController {
 
 	/**
 	 * First placement: pick the person's own calendars rather than "all",
-	 * which on a machine with delegated calendars shows colleagues' meetings.
+	 * which on a machine with delegated calendars shows colleagues' events.
 	 */
 	async ensureDefaultSelection(id: string): Promise<void> {
 		const inst = this.#instances.get(id);
@@ -271,7 +271,7 @@ export class KeyController {
 		return this.#rowOf(id).length;
 	}
 
-	/** Every Next Meeting key on this key's page, this one included: same device, and only visible keys exist. */
+	/** Every Next Event key on this key's page, this one included: same device, and only visible keys exist. */
 	#pageOf(id: string): string[] {
 		const inst = this.#instances.get(id);
 		if (!inst) return [];
@@ -409,7 +409,7 @@ export class KeyController {
 		const ev = events[slot];
 		if (!ev) return first ? { kind: "empty", widened: state.widened } : { kind: "no-more" };
 		const now = this.#opts.store.now();
-		// The row's last key owns up to meetings running now that no key has room for.
+		// The row's last key owns up to events running now that no key has room for.
 		const rowLength = this.#rowOf(id).length;
 		const more =
 			slot === rowLength - 1
@@ -429,7 +429,7 @@ export class KeyController {
 
 	/**
 	 * A chime for every start among a key's events, whether or not a key shows
-	 * that event (an overlapping meeting on a single key still chimes), shared
+	 * that event (an overlapping event on a single key still chimes), shared
 	 * with the dial; only for keys that have sound on. Running events are
 	 * looked at even when the key hides them, since hiding happens at the start.
 	 */
@@ -459,7 +459,7 @@ export class KeyController {
 
 	/**
 	 * Wakes as often as the fastest-changing key needs: every second for a
-	 * m:ss countdown or a running meeting, every 15 s within the hour, every
+	 * m:ss countdown or a running event, every 15 s within the hour, every
 	 * minute otherwise. Unchanged images are not sent, so ticks are cheap.
 	 */
 	#schedule(): void {

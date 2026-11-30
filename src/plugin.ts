@@ -1,7 +1,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { fileURLToPath } from "node:url";
-import { NextMeeting } from "./actions/next-meeting.js";
-import { NextMeetingKey } from "./actions/next-meeting-key.js";
+import { NextEventDial } from "./actions/next-event-dial.js";
+import { NextEventKey } from "./actions/next-event-key.js";
 import { Announcer } from "./announce.js";
 import { CalendarStore, type MergedEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
 import { KeyController } from "./keys/controller.js";
@@ -19,8 +19,8 @@ store.start();
 const system = macSystem(streamDeck.logger);
 const announcer = new Announcer();
 
-const nextMeeting = new NextMeeting(store, system, announcer);
-streamDeck.actions.registerAction(nextMeeting);
+const calendarDeck = new NextEventDial(store, system, announcer);
+streamDeck.actions.registerAction(calendarDeck);
 
 const keys = new KeyController({
 	store,
@@ -29,7 +29,7 @@ const keys = new KeyController({
 	openUrl: (url) => streamDeck.system.openUrl(url),
 	log: streamDeck.logger,
 });
-streamDeck.actions.registerAction(new NextMeetingKey(keys, store, system));
+streamDeck.actions.registerAction(new NextEventKey(keys, store, system));
 
 // The authoritative wake signal: a timer that fired late or early renders
 // correct values either way, but the cache still needs a forced probe.
@@ -41,7 +41,7 @@ streamDeck.system.onSystemDidWakeUp(() => {
 /**
  * Dev harness. One-way deep links need no registration, so every render state
  * is a one-command check on real hardware:
- *   open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=imminent"
+ *   open "streamdeck://plugins/message/com.matmolni.calendar-deck/fixture=imminent"
  */
 streamDeck.system.onDidReceiveDeepLink((ev) => {
 	const [key, value] = ev.url.path.replace(/^\//, "").split("=");
@@ -64,7 +64,7 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		const st = store.getState();
 		const now = Date.now();
 		streamDeck.logger.info(`state=${st.kind} tz=${st.tz} events=${st.events.length} (unfiltered union)`);
-		for (const line of nextMeeting.describe()) streamDeck.logger.info(line);
+		for (const line of calendarDeck.describe()) streamDeck.logger.info(line);
 		for (const k of keys.describe()) {
 			const what = k.view.kind === "event" ? `"${k.view.event.title}"` : k.view.kind;
 			streamDeck.logger.info(`  key ${k.id.slice(0, 8)} slot=${k.slot} ${what}`);
@@ -85,7 +85,7 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		return;
 	}
 	if (key === "migrate") {
-		void nextMeeting.adoptLegacySettings().then((msg) => streamDeck.logger.info(msg));
+		void calendarDeck.adoptLegacySettings().then((msg) => streamDeck.logger.info(msg));
 		return;
 	}
 	if (key === "fixture" && value) applyFixture(value);
@@ -94,7 +94,7 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		// without a rebuild, since how fast the strip can redraw is not
 		// documented and cannot be judged from the build machine.
 		const [stepMs, holdMs] = value.split(",").map(Number);
-		const timing = nextMeeting.setTitleTiming({
+		const timing = calendarDeck.setTitleTiming({
 			...(Number.isFinite(stepMs) && stepMs > 0 ? { stepMs } : {}),
 			...(Number.isFinite(holdMs) && holdMs >= 0 ? { holdMs } : {}),
 		});
@@ -156,7 +156,7 @@ function applyFixture(name: string): void {
 			});
 			break;
 		case "overlap":
-			// Four meetings running at once (one not answered) and a "maybe" later:
+			// Four events running at once (one not answered) and a "maybe" later:
 			// a row of three keys runs out of room, so its last key says +1.
 			store.injectState({
 				kind: "ready",

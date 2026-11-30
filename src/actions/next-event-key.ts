@@ -16,12 +16,12 @@ import type { KeyController } from "../keys/controller.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 
 /**
- * The Next Meeting key. A thin adapter: every key event goes straight to the
+ * The Next Event key. A thin adapter: every key event goes straight to the
  * KeyController, which owns state and drawing. Only the property inspector's
  * requests (the calendar list, access, a sound preview) are answered here.
  */
-@action({ UUID: "com.matmolni.next-meeting.key" })
-export class NextMeetingKey extends SingletonAction<JsonObject> {
+@action({ UUID: "com.matmolni.calendar-deck.key" })
+export class NextEventKey extends SingletonAction<JsonObject> {
 	constructor(
 		private readonly keys: KeyController,
 		private readonly store: CalendarStore,

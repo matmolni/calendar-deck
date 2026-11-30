@@ -2,7 +2,7 @@
 <html>
 	<head>
 		<meta charset="utf-8" />
-		<title>Next Meeting · Calendars</title>
+		<title>CalendarDeck · Calendars</title>
 		<style>
 			:root {
 				color-scheme: dark;
@@ -120,7 +120,7 @@
 		<main id="list"><p class="empty">Loading calendars…</p></main>
 
 		<footer>
-			<label id="rowOption" hidden title="Keys with the same calendars show the next meetings in turn. Changing only this key would take it out of the row."><input type="checkbox" id="applyRow" checked /> <span id="rowText"></span></label>
+			<label id="rowOption" hidden title="Keys with the same calendars show the next events in turn. Changing only this key would take it out of the row."><input type="checkbox" id="applyRow" checked /> <span id="rowText"></span></label>
 			<span class="spacer" id="rowSpacer"></span>
 			<button class="primary" id="done">Done</button>
 		</footer>
@@ -129,7 +129,7 @@
 			/**
 			 * The calendar picker. It has no connection of its own: the inspector
 			 * that opened it (window.opener; window.parent when embedded for tests)
-			 * exposes window.nextMeeting, which reads and saves this key's settings.
+			 * exposes window.calendarDeck, which reads and saves this key's settings.
 			 */
 			const $ = (id) => document.getElementById(id);
 			const hostWindow = window.opener ?? (window.parent !== window ? window.parent : null);
@@ -144,7 +144,7 @@
 			function host() {
 				try {
 					if (!hostWindow || hostWindow.closed) return null;
-					return hostWindow.nextMeeting ?? null;
+					return hostWindow.calendarDeck ?? null;
 				} catch {
 					return null; // the inspector navigated away
 				}
