@@ -19,9 +19,33 @@ notes belong here.
 - `npm run validate` after editing the manifest or the dial layout.
 - `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.calendarDeck` API.
 - `npm run preview` prints what the dial would show now.
+- `npm run link` installs this folder into Stream Deck as a dev install (a
+  symlink; restart the app the first time).
 - `npm run reload` builds and restarts the plugin, checking a new process
   started (`streamdeck restart` does nothing on Stream Deck 8). `npm run watch`
   does that on every change.
+
+## Releasing
+
+Users install from GitHub releases: `CalendarDeck.streamDeckPlugin`, which
+they open to install (the README links
+`releases/latest/download/CalendarDeck.streamDeckPlugin`, so keep that name).
+
+- Version lives in `package.json`; the manifest carries it as four numbers
+  (`0.2.0` → `0.2.0.0`). Never edit either by hand: `npm version <x.y.z> -m
+  "Release %s"` bumps both (its `version` script runs
+  `scripts/release/sync-version.mjs`), commits and tags `v<x.y.z>`.
+- `git push --follow-tags` publishes: `.github/workflows/release.yml` runs on
+  `v*` tags (macOS runner): npm ci, typecheck, unit tests, `npm run pack`, then
+  `gh release create` with the file and generated notes. e2e is not run there
+  (it needs rsvg-convert); run it locally before tagging.
+- `npm run pack` builds `dist/CalendarDeck.streamDeckPlugin` locally. It fails
+  if the manifest and package versions differ, or in CI if the tag is not
+  `v<version>`. `streamdeck pack` leaves out `logs/`, drops `Nodejs.Debug`, and
+  rewrites the source manifest, which the script restores.
+- The plugin UUID (`com.matmolni.calendar-deck`) must never change: Stream Deck
+  ties installed keys and their settings to it.
+- Ask before pushing a tag: it publishes a release.
 
 ## Rules
 

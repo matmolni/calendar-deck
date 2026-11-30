@@ -8,3 +8,4 @@ node_modules/
 .test-build/
 e2e-out/
 .e2e/
+dist/

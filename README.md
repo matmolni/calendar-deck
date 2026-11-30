@@ -12,26 +12,17 @@ daylight saving time and recurring events come out right.
 
 ## Install
 
-You need macOS 12 or later, Stream Deck 7.1 or later, and
-[Node.js](https://nodejs.org) 20 or later.
+You need macOS 12 or later and Stream Deck 7.1 or later.
 
-```sh
-git clone https://github.com/matmolni/calendar-deck.git
-cd calendar-deck
-npm install
-npm run link
-```
+1. Download
+   [CalendarDeck.streamDeckPlugin](https://github.com/matmolni/calendar-deck/releases/latest/download/CalendarDeck.streamDeckPlugin)
+   from the [latest release](https://github.com/matmolni/calendar-deck/releases/latest).
+2. Open the downloaded file. Stream Deck asks whether to install CalendarDeck.
+3. In the Stream Deck app, find **CalendarDeck** in the action list and drag
+   **Next Event** onto a key, or **Next Event Dial** onto a Stream Deck + dial.
 
-Then quit and reopen the Stream Deck app. **Next Event** (the key) and **Next
-Event Dial** appear under *CalendarDeck* in the action list.
-
-`npm run link` installs the plugin from this folder. To install it on another
-Mac instead, build a package and open it there:
-
-```sh
-npm run build
-npx streamdeck pack com.matmolni.calendar-deck.sdPlugin
-```
+To update, download the new release and open it the same way. Your keys and
+dials keep their settings.
 
 **Calendar access.** The plugin does not ask on its own. The first key shows
 *Hold to allow* (the dial: *Press to allow access*); do that and macOS asks
