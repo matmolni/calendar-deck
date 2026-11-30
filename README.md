@@ -3,6 +3,8 @@
 Shows your next meetings from the macOS Calendar on Stream Deck keys and on a
 Stream Deck + dial, counts down to each one, and joins it when you hold the key.
 
+<img src="docs/images/keys-row.png" width="544" alt="Three Next Meeting keys in a row: a red key with JOIN for a meeting starting in 1:30, an amber key 25 minutes out, and a blue key 2 hours 10 minutes out">
+
 It reads the calendars you already have in Calendar.app (iCloud, Google,
 Exchange, CalDAV), so there are no feed URLs to set up, and time zones,
 daylight saving time and recurring meetings come out right.
@@ -37,14 +39,7 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
 
 ## Keys
 
-```
- ╭──────────────╮  ╭──────────────╮  ╭──────────────╮
- │ 09:11  (JOIN)│  │ 09:39      ▶ │  │ 11:09        │
- │     1:30     │  │    30 min    │  │    2h 0m     │
- │ Sprint Review│  │  Design Crit │  │ 1:1 with Lead│
- ╰──────────────╯  ╰──────────────╯  ╰──────────────╯
-   next / now         the one after     and after that
-```
+<img src="docs/images/key-countdown.png" width="1084" alt="Key faces from tomorrow through over an hour, within the hour, within 15 minutes and the last two minutes to a running meeting">
 
 - **The figure** is the time until the meeting: `2h 15m`, `25 min`, a `m:ss`
   countdown in the last ten minutes, `tomorrow` or `in 3 d` further out. Once a
@@ -76,22 +71,22 @@ meetings you are in. A row shows overlapping meetings side by side, and when
 more meetings are running than the row has keys, the last key shows **+N**
 for the ones it has no room for.
 
+<img src="docs/images/key-overlap.png" width="364" alt="Two keys showing running meetings; the second shows +2 for two more running meetings">
+
 **Invitations.** Meetings you declined are not shown. Ones you answered
 *maybe* to, or have not answered yet, are shown with faint diagonal stripes.
 
+<img src="docs/images/key-invitations.png" width="544" alt="The same meeting accepted, answered maybe and not answered; the last two have faint diagonal stripes">
+
 ## Dial (Stream Deck +)
 
-```
-┌──────────────────────────┐
-│ ×8 Team (Alex)      NEXT │   calendar · ×N when duplicates were merged
-│ Sprint Review            │   meeting title
-│ 12 min             10:30 │   countdown · start time
-│ ████████████░░░░░░░░░░░░ │   time bar
-└──────────────────────────┘
-```
+<img src="docs/images/dial.png" width="894" alt="Four dial strips: a meeting 2 hours away in blue, one 8 minutes away in orange, one that just started with the strip turned red, and a running meeting in green">
 
 - **Rotate** to browse the upcoming meetings; after 20 seconds (adjustable)
   the display returns to the next one. **Press** to join the meeting shown.
+- The top line shows the calendar, with `×N` when the same meeting was on
+  several calendars; then the title, the countdown and the start time (or the
+  end time, while running), and a bar that fills as the start approaches.
 - The countdown and bar change colour like the keys: blue, amber, orange, red
   in the last two minutes, green while running. When a meeting starts the
   whole strip turns red for two minutes.

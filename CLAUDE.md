@@ -13,7 +13,9 @@ notes belong here.
 - `npm run e2e` before calling a change done: the built bundle against a fake
   Stream Deck host (`scripts/e2e/`). Look at the boards in `e2e-out/`, and at
   real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o small.png`).
-- `npm run icons` after changing `src/render/key.ts`.
+- `npm run icons` and `npm run docs:images` after changing how keys or the
+  dial look: the action icon and the README pictures (`docs/images/`) are drawn
+  by the real renderers.
 - `npm run validate` after editing the manifest or the dial layout.
 - `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.nextMeeting` API.
 - `npm run preview` prints what the dial would show now.
