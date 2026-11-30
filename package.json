@@ -18,6 +18,7 @@
 		"typecheck": "tsc --noEmit -p tsconfig.test.json",
 		"icons": "tsc -p tsconfig.test.json && node .test-build/test/make-icons.js",
 		"pack": "node scripts/release/pack.mjs",
+		"preversion": "node scripts/release/notes.mjs \"$npm_new_version\" > /dev/null",
 		"version": "node scripts/release/sync-version.mjs && git add com.matmolni.calendar-deck.sdPlugin/manifest.json",
 		"docs:images": "tsc -p tsconfig.test.json && node .test-build/test/make-readme-images.js",
 		"e2e:ui": "node scripts/ui/check-picker.mjs"

@@ -31,13 +31,20 @@ Users install from GitHub releases: `CalendarDeck.streamDeckPlugin`, which
 they open to install (the README links
 `releases/latest/download/CalendarDeck.streamDeckPlugin`, so keep that name).
 
+- Release notes are hand-written in `CHANGELOG.md`, one `## <x.y.z>` section
+  per version: a concise summary for users of what was added or changed, in
+  their terms (what they can now do or will notice). Not a list of commits or
+  internal work; refactors, tests and tooling are left out. Write the section
+  first and let the user review it before tagging.
 - Version lives in `package.json`; the manifest carries it as four numbers
   (`0.2.0` → `0.2.0.0`). Never edit either by hand: `npm version <x.y.z> -m
-  "Release %s"` bumps both (its `version` script runs
-  `scripts/release/sync-version.mjs`), commits and tags `v<x.y.z>`.
+  "Release %s"` bumps both (`preversion` refuses, before changing anything,
+  without a CHANGELOG section; `version` runs `scripts/release/sync-version.mjs`), commits and tags
+  `v<x.y.z>`.
 - `git push --follow-tags` publishes: `.github/workflows/release.yml` runs on
-  `v*` tags (macOS runner): npm ci, typecheck, unit tests, `npm run pack`, then
-  `gh release create` with the file and generated notes. e2e is not run there
+  `v*` tags (macOS runner): the version's CHANGELOG section
+  (`scripts/release/notes.mjs`), npm ci, typecheck, unit tests, `npm run pack`,
+  then `gh release create` with the file and those notes. e2e is not run there
   (it needs rsvg-convert); run it locally before tagging.
 - `npm run pack` builds `dist/CalendarDeck.streamDeckPlugin` locally. It fails
   if the manifest and package versions differ, or in CI if the tag is not

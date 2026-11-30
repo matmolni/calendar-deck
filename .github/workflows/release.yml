@@ -1,6 +1,6 @@
 # Pushing a version tag (v0.2.0) builds, tests and packs the plugin and
-# publishes CalendarDeck.streamDeckPlugin as a GitHub release. See CLAUDE.md,
-# "Releasing".
+# publishes CalendarDeck.streamDeckPlugin as a GitHub release, with that
+# version's section of CHANGELOG.md as the notes. See CLAUDE.md, "Releasing".
 name: Release
 
 on:
@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release/notes.mjs "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -29,4 +31,4 @@ jobs:
         run: >
           gh release create "$GITHUB_REF_NAME" dist/CalendarDeck.streamDeckPlugin
           --title "CalendarDeck ${GITHUB_REF_NAME#v}"
-          --generate-notes
+          --notes-file "$RUNNER_TEMP/notes.md"
