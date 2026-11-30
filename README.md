@@ -1,8 +1,17 @@
-# Next Meeting — Stream Deck + dial
+# Next Meeting — Stream Deck keys and dial
 
-Shows the next event from the local macOS Calendar on a Stream Deck + dial, with
-the time left until it starts. Rotate to browse the upcoming events, press to
-join the meeting.
+Shows your next events from the local macOS Calendar on Stream Deck keys and on
+a Stream Deck + dial, with the time left until each starts.
+
+- **Keys**: one event per key. Place several Next Meeting keys side by side and
+  they count off the calendar: the first shows the next (or current) event, the
+  next key the one after it, and so on, in reading order. **Hold** a key to
+  join its meeting; a tap is left free.
+- **Dial**: rotate to browse the upcoming events, press to join.
+
+> Fork of [derpixler/elgato-streamdeck-next-meeting-from-ical](https://github.com/derpixler/elgato-streamdeck-next-meeting-from-ical),
+> which built the dial and the EventKit probe. This fork adds the keys, under
+> its own plugin UUID (`com.matmolni.next-meeting`).
 
 Reads **EventKit** directly — the same API Calendar.app uses — so there are no
 feed URLs to configure and recurring events, time zones and all-day flags arrive
@@ -17,6 +26,37 @@ a dial).
 │ ████████████░░░░░░░░░░░░ │   urgency
 └──────────────────────────┘
 ```
+
+## Keys
+
+```
+ ╭──────────────╮  ╭──────────────╮  ╭──────────────╮
+ │ 09:11  (JOIN)│  │ 09:39      ▶ │  │ 11:09        │
+ │     1:30     │  │    30 min    │  │    2h 0m     │
+ │ Sprint Review│  │  Design Crit │  │ 1:1 with Lead│
+ ╰──────────────╯  ╰──────────────╯  ╰──────────────╯
+   next / now         the one after     and after that
+```
+
+- **The figure** is the time left: `2h 15m`, `25 min`, `m:ss` in the last ten
+  minutes, `tomorrow` / `in 3 d` further out; `NOW` and the minutes left once a
+  meeting runs.
+- **The ring** fills as the start approaches (the dial's urgency curve) and,
+  once the meeting runs, tracks how much of it has gone. Colours follow the
+  dial's bands: blue over an hour, amber within the hour, orange within 15
+  minutes; in the last two minutes the whole key turns red. Running is green.
+- **JOIN** appears when holding the key will join right now; a small camera
+  means the event has a meeting link.
+- **Hold** (½ s, fires while still held) joins the meeting; without a link it
+  opens Calendar.app. Without calendar access, the hold asks for it, or opens
+  Privacy settings once it was denied. A **tap** does nothing yet: it is kept
+  free for a later action.
+
+**Rows of keys.** On one device, keys with the same calendars and filters form
+a row, ordered top to bottom, left to right. Move a key and the row re-orders;
+remove one and the rest move up. Keys with other calendars, or on another
+device, start a row of their own, so a "work" row and a "home" row can sit on
+the same page. Only visible keys count, so a key on another page is never a gap.
 
 ## Why not an ICS feed
 
@@ -68,12 +108,15 @@ countdown.
 ```sh
 npm install
 npm run build                       # rollup → bin/plugin.js
-npm test                            # unit tests for the pure modules
+npm test                            # unit tests for the pure modules and the key controller
+npm run typecheck
+npm run e2e                         # the real bundle against a fake Stream Deck host
+npm run icons                       # redraw the key's default image from the renderer
 npm run preview                     # print what the dial would show, right now
-npm run validate                    # layout bounds + overlap rules
-npx streamdeck link com.matmolni.next-meeting.sdPlugin
-npx streamdeck restart com.matmolni.next-meeting
-npm run watch                       # rebuild + restart on change
+npm run validate                    # manifest and layout checks
+npm run link                        # once: build and link, then restart the Stream Deck app
+npm run reload                      # build, reload the plugin, verify a new process started
+npm run watch                       # rebuild + reload on change
 ```
 
 Probe the calendar directly, which is the fastest debugging loop:
@@ -85,9 +128,21 @@ CALX_MODE=query CALX_DAYS=7 osascript -l JavaScript $P | jq '.events[:5]'
 CALX_MODE=calendars osascript -l JavaScript $P | jq -r '.calendars[] | "\(.source) | \(.name)"' | sort
 ```
 
-Test render states on the hardware without waiting for a real meeting:
+`npm run e2e` runs the built plugin against a fake Stream Deck host
+(`scripts/e2e/`): it places a row of keys and a dial, holds and taps keys, and
+renders boards of the key faces to `e2e-out/` (with `rsvg-convert`, from
+`brew install librsvg`). The plugin runs with `NEXT_MEETING_SANDBOX=1` there:
+it never starts osascript, so it neither reads your calendar nor raises the
+permission prompt, and it never opens apps or plays sounds.
+
+`streamdeck restart` does not reload a plugin on Stream Deck 8; `npm run
+reload` stops the process instead and checks that a new one started.
+
+Test render states on the hardware without waiting for a real meeting
+(`sequence` gives a row of keys one event per colour band):
 
 ```sh
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=sequence"
 open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=imminent"
 open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=starting"
 open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=running"

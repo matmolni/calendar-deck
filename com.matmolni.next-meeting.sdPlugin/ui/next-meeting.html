@@ -112,10 +112,38 @@
 		<input type="text" id="roomBaseUrl" placeholder="https://meet.example.com" />
 		<p class="hint">
 			Room base URL. When an event’s location is just a room path such as
-			<code>/DevDaily</code>, pressing the dial opens it under this host.
+			<code>/DevDaily</code>, joining opens it under this host.
 		</p>
 		<input type="text" id="extraHosts" placeholder="meet.example.com, vc.example.org" style="margin-top: 8px" />
 		<p class="hint">Extra meeting hosts, comma separated. Links on these hosts count as join links.</p>
+
+		<h2>Behaviour</h2>
+		<div class="row">
+			<input type="checkbox" id="showRunning" />
+			<label for="showRunning">Keep a meeting that is running now at the front</label>
+		</div>
+		<div class="row">
+			<input type="checkbox" id="sound" />
+			<label for="sound">Play a sound when a meeting starts</label>
+		</div>
+		<div class="row">
+			<select id="soundName"></select>
+			<button id="previewSound">Play</button>
+		</div>
+		<div class="row dial-only">
+			<label for="autoReturnSec">Back to the next event after browsing</label>
+			<select id="autoReturnSec">
+				<option value="10">10 s</option>
+				<option value="20">20 s</option>
+				<option value="30">30 s</option>
+				<option value="60">1 min</option>
+				<option value="0">never</option>
+			</select>
+		</div>
+		<p class="hint key-only" hidden>
+			Hold the key to join its meeting. Place several Next Meeting keys side by side, with the same
+			calendars, and they show the following events in order, left to right, top to bottom.
+		</p>
 
 		<script>
 			let websocket = null;
@@ -302,6 +330,14 @@
 
 			function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
 				uuid = inUUID;
+				// Keys and dials share this page; hide what only applies to the other.
+				let controller = "Encoder";
+				try {
+					controller = JSON.parse(inActionInfo).payload?.controller ?? controller;
+				} catch {}
+				const onKey = controller === "Keypad";
+				for (const el of document.querySelectorAll(".dial-only")) el.hidden = onKey;
+				for (const el of document.querySelectorAll(".key-only")) el.hidden = !onKey;
 				websocket = new WebSocket(`ws://127.0.0.1:${inPort}`);
 				websocket.onopen = () => {
 					websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));

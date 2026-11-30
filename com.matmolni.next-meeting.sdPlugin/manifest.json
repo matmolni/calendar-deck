@@ -3,7 +3,7 @@
 	"Name": "Next Meeting",
 	"Version": "0.1.0.0",
 	"Author": "Máté Molnár, René Reimann",
-	"Description": "Shows the next event from the local macOS Calendar on a Stream Deck + dial, with the time remaining until it starts. Rotate to browse upcoming events, press to join the meeting. Reads EventKit directly, so no calendar feed URLs are needed.",
+	"Description": "Your next events from the local macOS Calendar, with a live countdown, on keys and Stream Deck + dials. Place several keys side by side and they show the following events in order. Hold a key, or press the dial, to join. Reads EventKit directly, so no calendar feed URLs are needed.",
 	"Category": "Next Meeting",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"Icon": "imgs/plugin/marketplace",
@@ -45,6 +45,24 @@
 					"Push": "Open meeting link"
 				}
 			}
+		},
+		{
+			"Name": "Next Meeting Key",
+			"UUID": "com.matmolni.next-meeting.key",
+			"Icon": "imgs/actions/next-meeting/icon",
+			"Tooltip": "Next calendar event with a countdown. Place several side by side and they show the following events in order. Hold to join.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"PropertyInspectorPath": "ui/next-meeting.html",
+			"States": [
+				{
+					"Image": "imgs/actions/next-meeting-key/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"URL": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical"

@@ -85,6 +85,25 @@ export const DEFAULT_CONFIG: Config = {
 	showRunning: true,
 };
 
+/** Fills in defaults for anything a dial or key has not been configured with yet. */
+export function readConfig(raw: Partial<Config> | undefined): Config {
+	return {
+		configured: raw?.configured === true,
+		calendarIds: Array.isArray(raw?.calendarIds) ? raw.calendarIds : DEFAULT_CONFIG.calendarIds,
+		dedupe: typeof raw?.dedupe === "boolean" ? raw.dedupe : DEFAULT_CONFIG.dedupe,
+		hideFree: typeof raw?.hideFree === "boolean" ? raw.hideFree : DEFAULT_CONFIG.hideFree,
+		roomBaseUrl: typeof raw?.roomBaseUrl === "string" ? raw.roomBaseUrl : DEFAULT_CONFIG.roomBaseUrl,
+		extraHosts: Array.isArray(raw?.extraHosts) ? raw.extraHosts : DEFAULT_CONFIG.extraHosts,
+		sound: typeof raw?.sound === "boolean" ? raw.sound : DEFAULT_CONFIG.sound,
+		soundName: typeof raw?.soundName === "string" && raw.soundName ? raw.soundName : DEFAULT_CONFIG.soundName,
+		autoReturnSec:
+			typeof raw?.autoReturnSec === "number" && raw.autoReturnSec >= 0
+				? raw.autoReturnSec
+				: DEFAULT_CONFIG.autoReturnSec,
+		showRunning: typeof raw?.showRunning === "boolean" ? raw.showRunning : DEFAULT_CONFIG.showRunning,
+	};
+}
+
 export type RefreshReason =
 	| "start"
 	| "appear"
@@ -151,6 +170,24 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 	return [...byKey.values()].sort((a, b) => a.start - b.start);
 }
 
+/**
+ * The calendars a freshly placed dial or key starts with: an empty selection
+ * means "all calendars", which on a machine with delegated colleague calendars
+ * surfaces other people's meetings. Own = writable and not a delegated
+ * "Name (Name)" share; falls back to everything when nothing qualifies.
+ */
+export function defaultCalendarIds(calendars: CalendarInfo[]): string[] {
+	const own = calendars.filter((c) => c.writable && !/\(/.test(c.name));
+	return (own.length > 0 ? own : calendars).map((c) => c.id);
+}
+
+/**
+ * With NEXT_MEETING_SANDBOX=1 (the e2e run) the store never starts osascript:
+ * every probe reports "access not yet granted", so tests neither read the real
+ * calendar nor raise the permission prompt. Fixtures supply the events.
+ */
+const SANDBOX = process.env.NEXT_MEETING_SANDBOX === "1";
+
 type Probe = Record<string, unknown> & { ok?: unknown; mode?: unknown };
 
 /**
@@ -180,7 +217,8 @@ export class CalendarStore {
 	#inFlight?: Promise<void>;
 	#requesting = false;
 	#fixture = false;
-	#visible = false;
+	/** Who currently shows calendar data (the dial action, the key controller). */
+	#viewers = new Set<string>();
 	#started = false;
 	#burstIndex = 0;
 	#backoffIndex = -1;
@@ -242,10 +280,15 @@ export class CalendarStore {
 		return { dispose: () => this.#listeners.delete(cb) };
 	}
 
-	/** Stops the probe cadence entirely when no dial is visible. */
-	setVisible(visible: boolean): void {
-		this.#visible = visible;
-		if (!visible) {
+	/**
+	 * Stops the probe cadence entirely when nothing that shows calendar data is
+	 * visible. Dials and keys report separately, so one disappearing does not
+	 * stop the other.
+	 */
+	setVisible(visible: boolean, viewer = "dial"): void {
+		if (visible) this.#viewers.add(viewer);
+		else this.#viewers.delete(viewer);
+		if (this.#viewers.size === 0) {
 			clearTimeout(this.#timer);
 			this.#timer = undefined;
 			return;
@@ -461,7 +504,7 @@ export class CalendarStore {
 	#schedule(): void {
 		clearTimeout(this.#timer);
 		this.#timer = undefined;
-		if (!this.#visible || this.#state.kind === "misconfigured") return;
+		if (this.#viewers.size === 0 || this.#state.kind === "misconfigured") return;
 		this.#timer = setTimeout(() => void this.refresh("cadence"), this.#interval());
 		this.#timer.unref?.();
 	}
@@ -511,6 +554,9 @@ export class CalendarStore {
 	}
 
 	#spawn(mode: string, timeout: number): { promise: Promise<Probe>; kill: () => void } {
+		if (SANDBOX) {
+			return { promise: Promise.resolve({ ok: mode === "status", mode, status: 0 }), kill: () => {} };
+		}
 		const env: NodeJS.ProcessEnv = { ...process.env, CALX_MODE: mode };
 		if (mode === "query") {
 			env.CALX_DAYS = "7";

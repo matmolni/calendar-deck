@@ -1,0 +1,352 @@
+import type { JsonObject } from "@elgato/utils";
+
+import type { Announcer } from "../announce.js";
+import {
+	type AuthStatus,
+	type CalendarInfo,
+	type CalendarState,
+	type Config,
+	defaultCalendarIds,
+	type MergedEvent,
+	readConfig,
+	type RefreshReason,
+	shapeEvents,
+} from "../calendar/store.js";
+import { pickMeetingLink } from "../links.js";
+import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
+import { PRIVACY_PANE, type System } from "../system.js";
+import { assignSlots, groupKey } from "./sequence.js";
+
+/**
+ * The controller for Next Meeting keys (the template's controller pattern):
+ * the action only forwards events; this owns every key's settings, its place
+ * in a row of keys, its gestures and its image.
+ *
+ * Gestures: a hold joins, a tap is deliberately left free for a later action.
+ * The hold fires the moment LONG_PRESS_MS passes while the key is still down,
+ * as Stream Deck's own actions do; the key-up after it is ignored, a key-up
+ * before it is a tap, and a key-up without a key-down (after a profile
+ * switch) does nothing.
+ */
+
+/** A key fires its hold once held this long. */
+export const LONG_PRESS_MS = 500;
+const FLASH_MS = 1_500;
+/** Re-read the calendar before joining when the last read is older than this. */
+const JOIN_FRESHNESS_MS = 30_000;
+
+/** The parts of a Stream Deck key the controller drives; tests pass fakes. */
+export type KeyHandle = {
+	readonly coordinates?: Readonly<{ column: number; row: number }>;
+	readonly deviceId: string;
+	setImage(image: string): Promise<void>;
+	setSettings(settings: JsonObject): Promise<void>;
+};
+
+/** What the controller needs from CalendarStore; tests pass a fake. */
+export type StoreLike = {
+	getState(): Readonly<CalendarState>;
+	now(): number;
+	onChange(cb: () => void): { dispose(): void };
+	setSelection(instanceId: string, calendarIds: string[]): void;
+	dropSelection(instanceId: string): void;
+	setVisible(visible: boolean, viewer?: string): void;
+	refresh(reason: RefreshReason): Promise<void>;
+	requestAccess(): Promise<AuthStatus>;
+	listCalendars(): Promise<CalendarInfo[]>;
+};
+
+export type KeyLog = { error(message: string): void; info(message: string): void };
+
+export type KeyControllerOptions = {
+	store: StoreLike;
+	system: System;
+	announcer: Announcer;
+	/** streamDeck.system.openUrl: the host opens join links. */
+	openUrl(url: string): Promise<void>;
+	log: KeyLog;
+	/** Run the repaint timer; tests call render() instead. */
+	tick?: boolean;
+};
+
+type Instance = { handle: KeyHandle; cfg: Config };
+
+const VIEWER = "keys";
+
+export class KeyController {
+	readonly #opts: KeyControllerOptions;
+	readonly #instances = new Map<string, Instance>();
+	/** Hold timers for keys that are down. */
+	readonly #downs = new Map<string, NodeJS.Timeout>();
+	readonly #flashes = new Map<string, { flash: KeyFlash; until: number }>();
+	readonly #rendered = new Map<string, string>();
+	#tick?: NodeJS.Timeout;
+
+	constructor(opts: KeyControllerOptions) {
+		this.#opts = opts;
+		opts.store.onChange(() => this.render());
+	}
+
+	add(id: string, handle: KeyHandle, settings: JsonObject = {}): void {
+		const cfg = readConfig(settings as Partial<Config>);
+		this.#instances.set(id, { handle, cfg });
+		this.#rendered.delete(id);
+		const { store } = this.#opts;
+		store.setSelection(id, cfg.calendarIds);
+		store.setVisible(true, VIEWER);
+		this.render();
+		void store.refresh("appear");
+		void this.ensureDefaultSelection(id);
+	}
+
+	remove(id: string): void {
+		clearTimeout(this.#downs.get(id));
+		this.#downs.delete(id);
+		this.#flashes.delete(id);
+		this.#rendered.delete(id);
+		if (!this.#instances.delete(id)) return;
+		this.#opts.store.dropSelection(id);
+		if (this.#instances.size === 0) {
+			clearTimeout(this.#tick);
+			this.#tick = undefined;
+			this.#opts.store.setVisible(false, VIEWER);
+			return;
+		}
+		// The keys after this one move up a place.
+		this.render();
+	}
+
+	updateSettings(id: string, settings: JsonObject): void {
+		const inst = this.#instances.get(id);
+		if (!inst) return;
+		inst.cfg = readConfig(settings as Partial<Config>);
+		this.#opts.store.setSelection(id, inst.cfg.calendarIds);
+		this.render();
+	}
+
+	/** Every key can be held, so key-down only starts the hold timer. */
+	keyDown(id: string): void {
+		if (!this.#instances.has(id)) return;
+		clearTimeout(this.#downs.get(id));
+		this.#downs.set(
+			id,
+			setTimeout(() => {
+				this.#downs.delete(id);
+				if (this.#instances.has(id)) void this.hold(id);
+			}, LONG_PRESS_MS),
+		);
+	}
+
+	/** A key-up before the hold fired is a tap; any other key-up does nothing. */
+	keyUp(id: string): void {
+		const timer = this.#downs.get(id);
+		if (timer === undefined) return;
+		clearTimeout(timer);
+		this.#downs.delete(id);
+		this.tap(id);
+	}
+
+	/** Reserved: a tap does nothing yet, so it can be given an action later without retraining anyone. */
+	tap(_id: string): void {}
+
+	/**
+	 * Join the meeting this key shows. Without access, the hold asks for it
+	 * (or opens Privacy settings once denied); with nothing to join, it says so.
+	 */
+	async hold(id: string): Promise<void> {
+		const inst = this.#instances.get(id);
+		if (!inst) return;
+		const { store, system, log } = this.#opts;
+		const state = store.getState();
+
+		switch (state.kind) {
+			case "needs-consent": {
+				const status = await store.requestAccess();
+				if (status === 3) for (const key of this.#instances.keys()) await this.ensureDefaultSelection(key);
+				return;
+			}
+			case "denied":
+				system.open(PRIVACY_PANE);
+				this.#flash(id, { text: "SETTINGS", ok: true });
+				return;
+			case "booting":
+			case "requesting":
+				return;
+		}
+
+		const shown = this.#eventFor(id);
+		if (!shown) {
+			if (state.kind === "error") {
+				this.#flash(id, { text: "RETRYING", ok: false });
+				await store.refresh("press");
+			} else {
+				this.#flash(id, { text: "NOTHING", ok: false });
+			}
+			return;
+		}
+
+		// Staleness only does harm here: opening a cancelled meeting's room. Fail
+		// open if the re-read errors — a cached link beats nothing.
+		if (Date.now() - state.lastProbeAt > JOIN_FRESHNESS_MS) {
+			try {
+				await store.refresh("press");
+			} catch {
+				/* the cached event below */
+			}
+		}
+		const target = this.#visibleEvents(inst).find((e) => e.id === shown.id) ?? this.#eventFor(id);
+		if (!target) {
+			this.#flash(id, { text: "CANCELLED", ok: false });
+			return;
+		}
+
+		const link = pickMeetingLink(target, inst.cfg);
+		if (link) {
+			log.info(`joining "${target.title}" (${link.kind} link)`);
+			this.#flash(id, { text: "JOINING", ok: true });
+			await this.#opts.openUrl(link.url).catch((err) => log.error(`open ${link.url} failed: ${err}`));
+			return;
+		}
+		log.info(`no meeting link for "${target.title}" — opening Calendar`);
+		this.#flash(id, { text: "NO LINK", ok: false });
+		system.openCalendar();
+	}
+
+	/**
+	 * First placement: pick the person's own calendars rather than "all",
+	 * which on a machine with delegated calendars shows colleagues' meetings.
+	 */
+	async ensureDefaultSelection(id: string): Promise<void> {
+		const inst = this.#instances.get(id);
+		if (!inst || inst.cfg.configured) return;
+		const calendars = await this.#opts.store.listCalendars();
+		if (calendars.length === 0 || !this.#instances.has(id)) return;
+		inst.cfg = { ...inst.cfg, configured: true, calendarIds: defaultCalendarIds(calendars) };
+		await inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings failed: ${err}`));
+		this.#opts.store.setSelection(id, inst.cfg.calendarIds);
+		this.render();
+	}
+
+	/** What each key shows; exposed for the `dump` deep link and tests. */
+	describe(): { id: string; slot: number; view: KeyView }[] {
+		const slots = this.#slots();
+		return [...this.#instances.keys()].map((id) => ({ id, slot: slots.get(id) ?? 0, view: this.#view(id, slots) }));
+	}
+
+	/** Repaints every key whose image changed, chimes for a start, and re-arms the timer. */
+	render(): void {
+		this.#announce();
+		const slots = this.#slots();
+		const now = Date.now();
+		for (const [id, inst] of this.#instances) {
+			const flash = this.#flashes.get(id);
+			const active = flash && flash.until > now ? flash.flash : undefined;
+			if (flash && !active) this.#flashes.delete(id);
+			this.#setImage(id, inst, keyTile(this.#view(id, slots), active));
+		}
+		this.#schedule();
+	}
+
+	// ---------------------------------------------------------------- internals
+
+	#slots(): Map<string, number> {
+		return assignSlots(
+			[...this.#instances].map(([id, inst]) => ({
+				id,
+				deviceId: inst.handle.deviceId,
+				row: inst.handle.coordinates?.row ?? 0,
+				column: inst.handle.coordinates?.column ?? 0,
+				group: groupKey(inst.cfg),
+			})),
+		);
+	}
+
+	#visibleEvents(inst: Instance): MergedEvent[] {
+		const { store } = this.#opts;
+		return shapeEvents(store.getState().events, inst.cfg, store.now());
+	}
+
+	#eventFor(id: string, slots = this.#slots()): MergedEvent | undefined {
+		const inst = this.#instances.get(id);
+		return inst ? this.#visibleEvents(inst)[slots.get(id) ?? 0] : undefined;
+	}
+
+	#view(id: string, slots: Map<string, number>): KeyView {
+		const inst = this.#instances.get(id)!;
+		const state = this.#opts.store.getState();
+		const slot = slots.get(id) ?? 0;
+		const first = slot === 0;
+
+		// Without calendar data, the first key explains why; the rest stay quiet.
+		switch (state.kind) {
+			case "booting":
+			case "needs-consent":
+			case "requesting":
+			case "denied":
+			case "no-calendars":
+			case "misconfigured":
+				return first ? { kind: state.kind } : { kind: "no-more" };
+			case "error":
+				if (state.events.length === 0) return first ? { kind: "error" } : { kind: "no-more" };
+				break;
+		}
+
+		const ev = this.#visibleEvents(inst)[slot];
+		if (!ev) return first ? { kind: "empty", widened: state.widened } : { kind: "no-more" };
+		return {
+			kind: "event",
+			event: ev,
+			now: this.#opts.store.now(),
+			todayStart: state.todayStart,
+			tz: state.tz,
+			stale: state.stale,
+			hasLink: pickMeetingLink(ev, inst.cfg) !== null,
+		};
+	}
+
+	/** One chime per event start, shared with the dial; only for keys that have sound on. */
+	#announce(): void {
+		const { announcer, system } = this.#opts;
+		for (const inst of this.#instances.values()) {
+			if (!inst.cfg.sound) continue;
+			const next = this.#visibleEvents(inst)[0];
+			if (next && announcer.shouldAnnounce(next, this.#opts.store.now())) system.play(inst.cfg.soundName);
+		}
+	}
+
+	#flash(id: string, flash: KeyFlash): void {
+		this.#flashes.set(id, { flash, until: Date.now() + FLASH_MS });
+		this.render();
+		setTimeout(() => this.render(), FLASH_MS + 50).unref?.();
+	}
+
+	/** Sends an image only when it changed; a failed send is retried on the next render. */
+	#setImage(id: string, inst: Instance, image: string): void {
+		if (this.#rendered.get(id) === image) return;
+		this.#rendered.set(id, image);
+		inst.handle.setImage(image).catch(() => this.#rendered.delete(id));
+	}
+
+	/**
+	 * Wakes as often as the fastest-changing key needs: every second for a
+	 * m:ss countdown or a running meeting, every 15 s within the hour, every
+	 * minute otherwise. Unchanged images are not sent, so ticks are cheap.
+	 */
+	#schedule(): void {
+		clearTimeout(this.#tick);
+		this.#tick = undefined;
+		if (this.#opts.tick === false || this.#instances.size === 0) return;
+		const now = this.#opts.store.now();
+		const slots = this.#slots();
+		let delay = 60_000;
+		for (const id of this.#instances.keys()) {
+			const ev = this.#eventFor(id, slots);
+			if (!ev) continue;
+			const msUntil = ev.start * 1000 - now;
+			const running = msUntil <= 0 && now < ev.end * 1000;
+			delay = Math.min(delay, running || msUntil <= 10 * 60_000 ? 1_000 : msUntil <= 60 * 60_000 ? 15_000 : 60_000);
+		}
+		this.#tick = setTimeout(() => this.render(), delay);
+		this.#tick.unref?.();
+	}
+}

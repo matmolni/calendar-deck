@@ -12,15 +12,17 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import type { JsonObject, JsonValue } from "@elgato/utils";
-import { execFile } from "node:child_process";
 import {
-	type CalendarInfo,
 	type CalendarState,
 	type CalendarStore,
 	type Config,
 	DEFAULT_CONFIG,
+	defaultCalendarIds,
+	readConfig,
 	shapeEvents,
 } from "../calendar/store.js";
+import type { Announcer } from "../announce.js";
+import { PRIVACY_PANE, type System } from "../system.js";
 import { pickMeetingLink } from "../links.js";
 import {
 	buildFeedback,
@@ -58,32 +60,8 @@ const MIN_RENDER_GAP_MS = 40;
 const PRESS_DEBOUNCE_MS = 800;
 const PRESS_FRESHNESS_MS = 30_000;
 const FLASH_MS = 2_000;
-const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars";
-const SOUNDS_DIR = "/System/Library/Sounds";
-/**
- * Only announce an event whose start we actually witnessed. Without this, every
- * plugin restart during a meeting would replay its sound.
- */
-const ANNOUNCE_WINDOW_MS = 60_000;
 
-/** Fills in defaults for anything a dial has not been configured with yet. */
-export function readConfig(raw: Partial<Config> | undefined): Config {
-	return {
-		configured: raw?.configured === true,
-		calendarIds: Array.isArray(raw?.calendarIds) ? raw.calendarIds : DEFAULT_CONFIG.calendarIds,
-		dedupe: typeof raw?.dedupe === "boolean" ? raw.dedupe : DEFAULT_CONFIG.dedupe,
-		hideFree: typeof raw?.hideFree === "boolean" ? raw.hideFree : DEFAULT_CONFIG.hideFree,
-		roomBaseUrl: typeof raw?.roomBaseUrl === "string" ? raw.roomBaseUrl : DEFAULT_CONFIG.roomBaseUrl,
-		extraHosts: Array.isArray(raw?.extraHosts) ? raw.extraHosts : DEFAULT_CONFIG.extraHosts,
-		sound: typeof raw?.sound === "boolean" ? raw.sound : DEFAULT_CONFIG.sound,
-		soundName: typeof raw?.soundName === "string" && raw.soundName ? raw.soundName : DEFAULT_CONFIG.soundName,
-		autoReturnSec:
-			typeof raw?.autoReturnSec === "number" && raw.autoReturnSec >= 0
-				? raw.autoReturnSec
-				: DEFAULT_CONFIG.autoReturnSec,
-		showRunning: typeof raw?.showRunning === "boolean" ? raw.showRunning : DEFAULT_CONFIG.showRunning,
-	};
-}
+export { readConfig } from "../calendar/store.js";
 
 function clamp(n: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, n));
@@ -98,12 +76,14 @@ export class NextMeeting extends SingletonAction<Settings> {
 	#lastPressAt = 0;
 	/** Tunable at runtime via the `scroll=` deep link; see README. */
 	#titleTiming: TitleTiming = { ...DEFAULT_TITLE_TIMING };
-	#announced = new Set<string>();
-	readonly #startedAt = Date.now();
+	readonly #system: System;
+	readonly #announcer: Announcer;
 
-	constructor(store: CalendarStore) {
+	constructor(store: CalendarStore, system: System, announcer: Announcer) {
 		super();
 		this.#store = store;
+		this.#system = system;
+		this.#announcer = announcer;
 		this.#store.onChange(() => this.#renderAll());
 	}
 
@@ -292,8 +272,7 @@ export class NextMeeting extends SingletonAction<Settings> {
 
 		const calendars = await this.#store.listCalendars();
 		if (calendars.length === 0) return;
-		const own = calendars.filter((c: CalendarInfo) => c.writable && !/\(/.test(c.name));
-		const picked = (own.length > 0 ? own : calendars).map((c: CalendarInfo) => c.id);
+		const picked = defaultCalendarIds(calendars);
 		streamDeck.logger.info(`new dial: defaulting to ${picked.length} of ${calendars.length} calendars`);
 		inst.cfg = { ...inst.cfg, configured: true, calendarIds: picked };
 		await inst.action.setSettings(inst.cfg);
@@ -437,32 +416,13 @@ export class NextMeeting extends SingletonAction<Settings> {
 			if (!inst.cfg.sound) continue;
 
 			const next = this.#viewFor(inst).events[0];
-			if (!next) continue;
-			const startMs = next.start * 1000;
-			const since = Date.now() - startMs;
-			if (since < 0 || since > ANNOUNCE_WINDOW_MS) continue;
-			// Only a start we actually witnessed, or every restart during a
-			// meeting would replay its sound.
-			if (startMs < this.#startedAt) continue;
-			// Class-wide, so two dials showing the same event chime once.
-			if (this.#announced.has(next.id)) continue;
-
-			this.#announced.add(next.id);
-			if (this.#announced.size > 64) {
-				this.#announced = new Set([...this.#announced].slice(-32));
-			}
-			this.#play(inst.cfg.soundName);
+			// Shared with the keys, so a dial and a key showing the same event chime once.
+			if (next && this.#announcer.shouldAnnounce(next)) this.#play(inst.cfg.soundName);
 		}
 	}
 
 	#play(name: string): void {
-		// Keep the name a bare file name: it comes from settings and is passed
-		// to a process argument.
-		const safe = /^[A-Za-z0-9 _-]{1,40}$/.test(name) ? name : "Ping";
-		const file = `${SOUNDS_DIR}/${safe}.aiff`;
-		execFile("/usr/bin/afplay", [file], (err) => {
-			if (err) streamDeck.logger.error(`could not play ${file}`, err);
-		});
+		this.#system.play(name);
 	}
 
 	/**
@@ -506,14 +466,10 @@ export class NextMeeting extends SingletonAction<Settings> {
 	}
 
 	#open(url: string): void {
-		execFile("/usr/bin/open", [url], (err) => {
-			if (err) streamDeck.logger.error(`open ${url} failed`, err);
-		});
+		this.#system.open(url);
 	}
 
 	#openCalendar(): void {
-		execFile("/usr/bin/open", ["-a", "Calendar"], (err) => {
-			if (err) streamDeck.logger.error("opening Calendar.app failed", err);
-		});
+		this.#system.openCalendar();
 	}
 }

@@ -1,7 +1,11 @@
 import streamDeck from "@elgato/streamdeck";
 import { fileURLToPath } from "node:url";
 import { NextMeeting } from "./actions/next-meeting.js";
+import { NextMeetingKey } from "./actions/next-meeting-key.js";
+import { Announcer } from "./announce.js";
 import { CalendarStore } from "./calendar/store.js";
+import { KeyController } from "./keys/controller.js";
+import { macSystem } from "./system.js";
 
 streamDeck.logger.setLevel("debug");
 
@@ -12,8 +16,20 @@ const scriptPath = fileURLToPath(new URL("../scripts/calendar.js", import.meta.u
 const store = new CalendarStore(scriptPath, streamDeck.logger);
 store.start();
 
-const nextMeeting = new NextMeeting(store);
+const system = macSystem(streamDeck.logger);
+const announcer = new Announcer();
+
+const nextMeeting = new NextMeeting(store, system, announcer);
 streamDeck.actions.registerAction(nextMeeting);
+
+const keys = new KeyController({
+	store,
+	system,
+	announcer,
+	openUrl: (url) => streamDeck.system.openUrl(url),
+	log: streamDeck.logger,
+});
+streamDeck.actions.registerAction(new NextMeetingKey(keys, store, system));
 
 // The authoritative wake signal: a timer that fired late or early renders
 // correct values either way, but the cache still needs a forced probe.
@@ -49,6 +65,10 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		const now = Date.now();
 		streamDeck.logger.info(`state=${st.kind} tz=${st.tz} events=${st.events.length} (unfiltered union)`);
 		for (const line of nextMeeting.describe()) streamDeck.logger.info(line);
+		for (const k of keys.describe()) {
+			const what = k.view.kind === "event" ? `"${k.view.event.title}"` : k.view.kind;
+			streamDeck.logger.info(`  key ${k.id.slice(0, 8)} slot=${k.slot} ${what}`);
+		}
 		st.events.slice(0, 12).forEach((e, i) => {
 			const startsIn = Math.round((e.start * 1000 - now) / 60_000);
 			const running = e.start * 1000 <= now && now < e.end * 1000;
@@ -84,19 +104,26 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 
 function applyFixture(name: string): void {
 	const nowSec = Math.round(Date.now() / 1000);
-	const todayStart = nowSec - (nowSec % 86_400);
-	const fake = (offsetSec: number, title: string, mergedCount = 1) => ({
+	// Local midnight, as the probe reports it: a UTC midnight puts "tomorrow"
+	// on the wrong day for anyone east or west of Greenwich.
+	const midnight = (sec: number): number => {
+		const d = new Date(sec * 1000);
+		d.setHours(0, 0, 0, 0);
+		return Math.round(d.getTime() / 1000);
+	};
+	const todayStart = midnight(nowSec);
+	const fake = (offsetSec: number, title: string, mergedCount = 1, link = false) => ({
 		id: `fixture-${offsetSec}`,
 		title,
 		start: nowSec + offsetSec,
 		end: nowSec + offsetSec + 1800,
-		dayStart: todayStart,
+		dayStart: midnight(nowSec + offsetSec),
 		availability: 0 as const,
 		status: 1 as const,
 		calId: "fixture",
 		calName: "Fixture",
 		location: "/TestRoom",
-		urls: [],
+		urls: link ? ["https://teams.microsoft.com/l/meetup-join/19%3afixture%40thread.v2/0"] : [],
 		mergedCount,
 	});
 
@@ -108,7 +135,23 @@ function applyFixture(name: string): void {
 				tz: "Europe/Berlin",
 				todayStart,
 				lastProbeAt: Date.now(),
-				events: [fake(270, "Sprint Review", 8), fake(7_200, "1:1 with Lead"), fake(90_000, "Community Meetup")],
+				events: [fake(270, "Sprint Review", 8, true), fake(7_200, "1:1 with Lead"), fake(90_000, "Community Meetup")],
+			});
+			break;
+		case "sequence":
+			// One event per urgency band, for a row of keys: red, amber, calm, tomorrow.
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [
+					fake(90, "Sprint Review", 1, true),
+					fake(1_800, "Design Crit"),
+					fake(7_200, "1:1 with Lead"),
+					fake(90_000, "Community Meetup"),
+				],
 			});
 			break;
 		case "starting":
@@ -118,7 +161,7 @@ function applyFixture(name: string): void {
 				tz: "Europe/Berlin",
 				todayStart,
 				lastProbeAt: Date.now(),
-				events: [fake(-5, "Sprint Review", 8), fake(3_600, "1:1 with Lead")],
+				events: [fake(-5, "Sprint Review", 8, true), fake(3_600, "1:1 with Lead")],
 			});
 			break;
 		case "running":
@@ -128,7 +171,7 @@ function applyFixture(name: string): void {
 				tz: "Europe/Berlin",
 				todayStart,
 				lastProbeAt: Date.now(),
-				events: [fake(-600, "Ops Daily"), fake(5_400, "Refinement")],
+				events: [fake(-600, "Ops Daily", 1, true), fake(5_400, "Refinement")],
 			});
 			break;
 		case "empty":

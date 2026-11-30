@@ -1,0 +1,242 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, mock, test } from "node:test";
+import type { JsonObject } from "@elgato/utils";
+import { Announcer } from "../src/announce.js";
+import type { AuthStatus, CalendarState, MergedEvent } from "../src/calendar/store.js";
+import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike } from "../src/keys/controller.js";
+import { svgOf } from "../src/lib/svg.js";
+import type { System } from "../src/system.js";
+
+const NOW = Date.parse("2026-03-02T10:00:00");
+const TEAMS = "https://teams.microsoft.com/l/meetup-join/19%3atest%40thread.v2/0";
+
+function ev(id: string, inMin: number, title: string, urls: string[] = []): MergedEvent {
+	const start = Math.round(NOW / 1000) + inMin * 60;
+	return {
+		id,
+		title,
+		start,
+		end: start + 1800,
+		dayStart: Math.round(new Date(NOW).setHours(0, 0, 0, 0) / 1000),
+		availability: 0,
+		status: 1,
+		calId: "work",
+		calName: "Work",
+		location: "",
+		urls,
+		mergedCount: 1,
+	};
+}
+
+class FakeStore implements StoreLike {
+	state: CalendarState = {
+		kind: "ready",
+		events: [ev("a", 25, "Standup", [TEAMS]), ev("b", 90, "Design Crit"), ev("c", 240, "Planning")],
+		todayStart: Math.round(new Date(NOW).setHours(0, 0, 0, 0) / 1000),
+		tz: "Europe/Budapest",
+		stale: false,
+		widened: false,
+		lastProbeAt: NOW,
+	};
+	listeners = new Set<() => void>();
+	accessRequests = 0;
+	refreshes: string[] = [];
+	getState = () => this.state;
+	now = () => Date.now();
+	onChange = (cb: () => void) => {
+		this.listeners.add(cb);
+		return { dispose: () => this.listeners.delete(cb) };
+	};
+	setSelection = () => {};
+	dropSelection = () => {};
+	setVisible = () => {};
+	refresh = async (reason: string) => {
+		this.refreshes.push(reason);
+	};
+	requestAccess = async (): Promise<AuthStatus> => {
+		this.accessRequests++;
+		return 0;
+	};
+	listCalendars = async () => [];
+	set(patch: Partial<CalendarState>): void {
+		this.state = { ...this.state, ...patch };
+		for (const cb of this.listeners) cb();
+	}
+}
+
+type FakeKey = KeyHandle & { images: string[]; last(): string };
+const key = (column: number, row = 0, deviceId = "deck"): FakeKey => {
+	const images: string[] = [];
+	return {
+		coordinates: { column, row },
+		deviceId,
+		images,
+		last: () => svgOf(images.at(-1) ?? ""),
+		setImage: async (image: string) => {
+			images.push(image);
+		},
+		setSettings: async (_s: JsonObject) => {},
+	};
+};
+
+let store: FakeStore;
+let opened: string[];
+let calendarOpened: number;
+let privacy: string[];
+let keys: KeyController;
+
+beforeEach(() => {
+	mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
+	store = new FakeStore();
+	opened = [];
+	calendarOpened = 0;
+	privacy = [];
+	const system: System = {
+		open: (t) => privacy.push(t),
+		openCalendar: () => calendarOpened++,
+		play: () => {},
+	};
+	keys = new KeyController({
+		store,
+		system,
+		announcer: new Announcer(NOW),
+		openUrl: async (url) => {
+			opened.push(url);
+		},
+		log: { error: () => {}, info: () => {} },
+		tick: false,
+	});
+});
+
+afterEach(() => mock.timers.reset());
+
+/** Lets pending promise callbacks run (hold() awaits the store). */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const configured = { configured: true, calendarIds: ["work"] };
+
+test("three keys in a row show the next three events, in reading order", () => {
+	const [k3, k1, k2] = [key(3), key(1), key(2)];
+	keys.add("k3", k3, configured);
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	assert.match(k1.last(), />Standup</);
+	assert.match(k2.last(), />Design Crit</);
+	assert.match(k3.last(), />Planning</);
+});
+
+test("removing the first key moves the others up a place", () => {
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	keys.remove("k1");
+	assert.match(k2.last(), />Standup</);
+});
+
+test("a key past the last event says there is nothing more", () => {
+	const ks = [key(0), key(1), key(2), key(3)];
+	ks.forEach((k, i) => keys.add(`k${i}`, k, configured));
+	assert.match(ks[3]!.last(), />no more</);
+});
+
+test("a hold joins the meeting the moment it is long enough, before the key is let go", async () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS - 1);
+	await settle();
+	assert.deepEqual(opened, [], "not yet");
+	mock.timers.tick(1);
+	await settle();
+	assert.deepEqual(opened, [TEAMS]);
+	assert.match(k.last(), />JOINING</);
+	keys.keyUp("k");
+	await settle();
+	assert.deepEqual(opened, [TEAMS], "the key-up after a hold does nothing");
+});
+
+test("a tap does nothing: it is reserved for a later action", async () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	const before = k.images.length;
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS / 2);
+	keys.keyUp("k");
+	mock.timers.tick(LONG_PRESS_MS * 2);
+	await settle();
+	assert.deepEqual(opened, []);
+	assert.equal(calendarOpened, 0);
+	assert.equal(k.images.length, before, "the key is not redrawn");
+});
+
+test("holding a later key joins that key's meeting, or opens Calendar when it has no link", async () => {
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	keys.keyDown("k2");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	assert.deepEqual(opened, []);
+	assert.equal(calendarOpened, 1);
+	assert.match(k2.last(), />NO LINK</);
+});
+
+test("a key-up without its key-down (after a profile switch) is ignored", async () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyUp("k");
+	mock.timers.tick(LONG_PRESS_MS * 2);
+	await settle();
+	assert.deepEqual(opened, []);
+});
+
+test("without access, the first key asks to be held, and the hold asks macOS", async () => {
+	store.state = { ...store.state, kind: "needs-consent", events: [] };
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	assert.match(k1.last(), />Hold to</);
+	assert.doesNotMatch(k2.last(), />Hold to</, "only the first key explains");
+	keys.keyDown("k2");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	assert.equal(store.accessRequests, 1, "any key in the row can ask");
+});
+
+test("once access is denied, a hold opens Privacy settings", async () => {
+	store.state = { ...store.state, kind: "denied", events: [] };
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	assert.equal(privacy.length, 1);
+	assert.match(privacy[0]!, /Privacy_Calendars/);
+});
+
+test("an old calendar read is refreshed before joining", async () => {
+	store.state = { ...store.state, lastProbeAt: NOW - 60_000 };
+	const k = key(0);
+	keys.add("k", k, configured);
+	store.refreshes = [];
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	assert.deepEqual(store.refreshes, ["press"]);
+	assert.deepEqual(opened, [TEAMS]);
+});
+
+test("unchanged keys are not sent again when the calendar reports no change", () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	const before = k.images.length;
+	store.set({});
+	store.set({});
+	assert.equal(k.images.length, before);
+});
+
+test("keys on another device count from the start again", () => {
+	const [a, b] = [key(0), key(0, 0, "xl")];
+	keys.add("a", a, configured);
+	keys.add("b", b, configured);
+	assert.match(b.last(), />Standup</);
+});

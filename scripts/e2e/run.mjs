@@ -1,0 +1,219 @@
+/**
+ * End-to-end run of the built plugin against a fake Stream Deck host
+ * (fake-streamdeck.mjs): no device, no Elgato app, no human. It starts the
+ * bundle exactly as Stream Deck does, places keys and a dial, presses and
+ * holds keys, and checks what the plugin sends back. Boards of the key faces
+ * are rendered to e2e-out/ as PNGs when rsvg-convert is installed.
+ *
+ *   npm run e2e
+ *
+ * The plugin runs with NEXT_MEETING_SANDBOX=1: it never starts osascript, so
+ * it neither reads the real calendar nor raises the permission prompt, and it
+ * never opens apps or plays sounds. Events come from the fixture deep links.
+ *
+ * Env: E2E_NODE (node for the plugin; default the Elgato app's bundled Node
+ * if present, else this one), E2E_OUT (artifacts, default e2e-out/).
+ */
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { FakeStreamDeck, sleep, STREAM_DECK_15 } from "./fake-streamdeck.mjs";
+import { renderBoard } from "./render-board.mjs";
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PLUGIN_SRC = join(
+	REPO,
+	readdirSync(REPO).find((name) => name.endsWith(".sdPlugin")),
+);
+const MANIFEST = JSON.parse(readFileSync(join(PLUGIN_SRC, "manifest.json"), "utf8"));
+const KEY_UUID = `${MANIFEST.UUID}.key`;
+const DIAL_UUID = `${MANIFEST.UUID}.dial`;
+
+/** A Stream Deck + as the Elgato app reports it: eight keys and four dials. */
+const STREAM_DECK_PLUS = { id: "E2E00000000000000000000000000PLUS", name: "Stream Deck +", size: { columns: 4, rows: 2 }, type: 7 };
+
+const out = resolve(process.env.E2E_OUT ?? join(REPO, "e2e-out"));
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+mkdirSync(join(REPO, ".e2e"), { recursive: true });
+const root = mkdtempSync(join(REPO, ".e2e", "r"));
+
+const results = [];
+function check(name, ok, detail = "") {
+	results.push({ name, ok: Boolean(ok), detail });
+	console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  — ${detail}` : ""}`);
+}
+async function phase(name, fn) {
+	console.log(`----  ${name}`);
+	try {
+		await fn();
+	} catch (err) {
+		check(`phase ${name} completed`, false, String(err?.message ?? err));
+	}
+}
+
+/** The Node the Elgato app would run the plugin on, when it is installed. */
+function elgatoNode() {
+	const base = join(homedir(), "Library", "Application Support", "com.elgato.StreamDeck", "NodeJS");
+	try {
+		const major = `${MANIFEST.Nodejs?.Version ?? "24"}.`;
+		const latest = readdirSync(base)
+			.filter((v) => v.startsWith(major))
+			.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+			.at(-1);
+		const bin = latest && join(base, latest, "node");
+		return bin && existsSync(bin) ? bin : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function hasRsvg() {
+	try {
+		execFileSync("rsvg-convert", ["--version"], { stdio: "ignore" });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+// Stage the bundle like an installed plugin, never touching the source folder.
+const pluginDir = join(root, `${MANIFEST.UUID}.sdPlugin`);
+cpSync(PLUGIN_SRC, pluginDir, { recursive: true, filter: (src) => !/\/logs(\/|$)/.test(src.slice(PLUGIN_SRC.length)) });
+if (!existsSync(join(pluginDir, MANIFEST.CodePath))) {
+	throw new Error(`no ${MANIFEST.CodePath} in ${PLUGIN_SRC}; run npm run build first`);
+}
+
+const host = new FakeStreamDeck({
+	pluginDir,
+	nodeBin: process.env.E2E_NODE ?? elgatoNode() ?? process.execPath,
+	nodeArgs: ["--no-global-search-paths", "--enable-source-maps"],
+	// A launchd-like minimal environment, as the Elgato app gives plugins.
+	env: {
+		HOME: homedir(),
+		PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+		TMPDIR: process.env.TMPDIR ?? "/tmp",
+		NEXT_MEETING_SANDBOX: "1",
+	},
+	devices: [STREAM_DECK_15, STREAM_DECK_PLUS],
+});
+const text = (context) => host.image(context)?.text ?? "";
+const shows = (context, words) => words.every((w) => text(context).includes(`>${w}<`));
+const fixture = (name) => host.send({ event: "didReceiveDeepLink", payload: { url: `/fixture=${name}` } });
+const openUrls = () => host.messagesFromPlugin("openUrl");
+
+/** Settings of an already configured key: every calendar, the default filters. */
+const SET = { configured: true, calendarIds: [] };
+/** Same events, different filter: a row of its own. */
+const OTHER = { configured: true, calendarIds: [], hideFree: false };
+
+// The row k1–k3 is placed out of order on purpose; position decides, not placement.
+const KEYS = [
+	{ context: "k3", column: 3, row: 0, settings: SET },
+	{ context: "k1", column: 1, row: 0, settings: SET },
+	{ context: "k2", column: 2, row: 0, settings: SET },
+	{ context: "solo", column: 0, row: 2, settings: OTHER },
+];
+const board = (name, title) => {
+	if (!hasRsvg()) return;
+	const cells = [...host.placed]
+		.filter(([, p]) => p.device === STREAM_DECK_15.id && p.controller === "Keypad")
+		.map(([context, p]) => ({ column: p.coordinates.column, row: p.coordinates.row, svg: text(context) }));
+	renderBoard({ columns: 5, rows: 3, cells, title, svgFile: join(out, `${name}.svg`), pngFile: join(out, `${name}.png`) });
+	console.log(`      board: ${join(out, `${name}.png`)}`);
+};
+
+try {
+	await host.start();
+
+	await phase("keys appear without calendar access", async () => {
+		for (const k of KEYS) {
+			host.willAppear({ context: k.context, action: KEY_UUID, coordinates: { column: k.column, row: k.row }, settings: k.settings });
+		}
+		host.willAppear({ context: "plus-key", action: KEY_UUID, coordinates: { column: 0, row: 0 }, settings: SET, device: STREAM_DECK_PLUS.id });
+		host.willAppear({ context: "dial", action: DIAL_UUID, coordinates: { column: 0, row: 0 }, settings: SET, controller: "Encoder", device: STREAM_DECK_PLUS.id });
+		await host.waitFor(() => text("k1") && text("k3"), 5000, "first images");
+		await host.waitFor(() => shows("k1", ["Hold to", "allow"]), 5000, "the consent prompt");
+		check("the first key of the row asks to be held for access", shows("k1", ["Hold to", "allow"]));
+		check("the rest of the row stays quiet", shows("k2", ["no more"]) && shows("k3", ["no more"]));
+		board("01-no-access", "no calendar access yet");
+	});
+
+	await phase("a row of keys counts off the calendar", async () => {
+		fixture("sequence");
+		await host.waitFor(() => shows("k1", ["Sprint", "Review"]), 5000, "events");
+		await host.waitFor(() => text("k3").includes("1:1 with"), 3000, "third event");
+		check("first key: the next event", shows("k1", ["Sprint", "Review"]));
+		check("second key: the one after", text("k2").includes(">Design Crit<"));
+		check("third key: the one after that", text("k3").includes("1:1 with"), text("k3").match(/>[^<>]{3,}</g)?.join(" "));
+		check("the imminent event turns its key red", text("k1").includes('fill="#ff0040"'));
+		check("a key with other filters starts its own row", shows("solo", ["Sprint", "Review"]));
+		check("a key on another device starts its own row", shows("plus-key", ["Sprint", "Review"]));
+		board("02-sequence", "fixture=sequence: red, amber, calm");
+	});
+
+	await phase("moving a key re-orders the row", async () => {
+		host.willDisappear("k1");
+		host.willAppear({ context: "k1", action: KEY_UUID, coordinates: { column: 4, row: 0 }, settings: SET });
+		await host.waitFor(() => shows("k2", ["Sprint", "Review"]), 3000, "k2 first");
+		check("the leftmost key now shows the next event", shows("k2", ["Sprint", "Review"]));
+		check("the moved key, now last, shows the third", text("k1").includes("1:1 with"));
+		board("03-moved", "k1 moved to the end of the row");
+	});
+
+	await phase("a tap is free, a hold joins", async () => {
+		const before = openUrls().length;
+		await host.press("k2", 80);
+		await sleep(700);
+		check("a tap opens nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
+
+		await host.press("k2", 1200);
+		await host.waitFor(() => openUrls().length > before, 3000, "openUrl");
+		const sent = openUrls().at(-1);
+		check("holding opens the meeting link through Stream Deck", /teams\.microsoft\.com\/l\/meetup-join/.test(sent?.msg.payload?.url ?? ""), sent?.msg.payload?.url);
+		const released = host.log.filter((e) => e.dir === "out" && e.msg.event === "keyUp" && e.msg.context === "k2").at(-1);
+		check("the hold fires before the key is let go", sent && released && sent.t < released.t, `open at ${sent?.t} ms, key-up at ${released?.t} ms`);
+		check("the key confirms with JOINING", shows("k2", ["JOINING"]));
+		board("04-joining", "hold on the first key");
+
+		const n = openUrls().length;
+		await host.press("k3", 900);
+		await host.waitFor(() => shows("k3", ["NO LINK"]), 3000, "NO LINK");
+		check("holding a key without a link says so and opens no URL", openUrls().length === n && shows("k3", ["NO LINK"]));
+	});
+
+	await phase("countdowns tick, still keys are left alone", async () => {
+		await sleep(2000); // let the flashes run out
+		const fast = host.imageCounts.get("k2");
+		const slow = host.imageCounts.get("k1");
+		await sleep(3200);
+		check("the m:ss countdown repaints every second", host.imageCounts.get("k2") - fast >= 2, `${fast} → ${host.imageCounts.get("k2")}`);
+		check("a key two hours out is not repainted", host.imageCounts.get("k1") === slow, `${slow} → ${host.imageCounts.get("k1")}`);
+	});
+
+	await phase("a running meeting", async () => {
+		fixture("running");
+		await host.waitFor(() => shows("k2", ["NOW"]), 3000, "NOW");
+		check("the first key says NOW and the time left", shows("k2", ["NOW"]) && text("k2").includes(">left<"));
+		check("the next key shows the meeting after it", text("k3").includes(">Refinement<"));
+		const feedback = host.messagesFromPlugin("setFeedback").filter((m) => m.msg.context === "dial");
+		check("the dial still renders, the same event", feedback.some((m) => JSON.stringify(m.msg.payload).includes("Ops Daily")));
+		board("05-running", "fixture=running");
+	});
+
+	const pings = [];
+	for (let i = 0; i < 3; i++) pings.push(await host.ping());
+	check("plugin stays responsive", Math.max(...pings) < 200, `${pings.map((p) => p.toFixed(1)).join(", ")} ms`);
+} finally {
+	writeFileSync(join(out, "messages.jsonl"), host.log.map((entry) => JSON.stringify(entry)).join("\n"));
+	if (host.stderr.trim()) writeFileSync(join(out, "plugin-stderr.txt"), host.stderr);
+	await host.stop();
+	rmSync(root, { recursive: true, force: true });
+	writeFileSync(join(out, "summary.json"), JSON.stringify(results, null, 2));
+	const failed = results.filter((r) => !r.ok);
+	console.log(`\n${results.length - failed.length}/${results.length} checks passed; artifacts in ${out}`);
+	process.exitCode = failed.length ? 1 : 0;
+}

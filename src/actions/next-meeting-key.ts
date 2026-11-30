@@ -1,0 +1,97 @@
+import streamDeck, {
+	action,
+	type DidReceiveSettingsEvent,
+	type KeyDownEvent,
+	type KeyUpEvent,
+	type PropertyInspectorDidAppearEvent,
+	type SendToPluginEvent,
+	SingletonAction,
+	type WillAppearEvent,
+	type WillDisappearEvent,
+} from "@elgato/streamdeck";
+import type { JsonObject, JsonValue } from "@elgato/utils";
+
+import type { CalendarStore } from "../calendar/store.js";
+import type { KeyController } from "../keys/controller.js";
+import { PRIVACY_PANE, type System } from "../system.js";
+
+/**
+ * The Next Meeting key. A thin adapter: every key event goes straight to the
+ * KeyController, which owns state and drawing. Only the property inspector's
+ * requests (the calendar list, access, a sound preview) are answered here.
+ */
+@action({ UUID: "com.matmolni.next-meeting.key" })
+export class NextMeetingKey extends SingletonAction<JsonObject> {
+	constructor(
+		private readonly keys: KeyController,
+		private readonly store: CalendarStore,
+		private readonly system: System,
+	) {
+		super();
+	}
+
+	override onWillAppear(ev: WillAppearEvent<JsonObject>): void {
+		if (!ev.action.isKey()) return;
+		const key = ev.action;
+		this.keys.add(
+			key.id,
+			{
+				coordinates: key.coordinates,
+				deviceId: key.device.id,
+				setImage: (image) => key.setImage(image),
+				setSettings: (settings) => key.setSettings(settings),
+			},
+			ev.payload.settings,
+		);
+	}
+
+	override onWillDisappear(ev: WillDisappearEvent<JsonObject>): void {
+		this.keys.remove(ev.action.id);
+	}
+
+	override onDidReceiveSettings(ev: DidReceiveSettingsEvent<JsonObject>): void {
+		this.keys.updateSettings(ev.action.id, ev.payload.settings);
+	}
+
+	override onKeyDown(ev: KeyDownEvent<JsonObject>): void {
+		this.keys.keyDown(ev.action.id);
+	}
+
+	override onKeyUp(ev: KeyUpEvent<JsonObject>): void {
+		this.keys.keyUp(ev.action.id);
+	}
+
+	override async onPropertyInspectorDidAppear(_ev: PropertyInspectorDidAppearEvent<JsonObject>): Promise<void> {
+		await this.#sendCalendars();
+	}
+
+	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, JsonObject>): Promise<void> {
+		const payload = ev.payload as { event?: string; soundName?: unknown };
+		switch (payload.event) {
+			case "getCalendars":
+				await this.#sendCalendars();
+				break;
+			case "requestAccess": {
+				const status = await this.store.requestAccess();
+				if (status === 3) await this.keys.ensureDefaultSelection(ev.action.id);
+				await this.#sendCalendars();
+				break;
+			}
+			case "openPrivacyPane":
+				this.system.open(PRIVACY_PANE);
+				break;
+			case "previewSound":
+				this.system.play(String(payload.soundName ?? "Ping"));
+				break;
+		}
+	}
+
+	async #sendCalendars(): Promise<void> {
+		const calendars = await this.store.listCalendars();
+		await streamDeck.ui.sendToPropertyInspector({
+			event: "calendars",
+			calendars,
+			authKind: this.store.getState().kind,
+		});
+	}
+}
