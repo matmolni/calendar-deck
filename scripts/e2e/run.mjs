@@ -212,8 +212,8 @@ try {
 		check("its last key counts the one it has no room for", plus("k1") === "1", plus("k1"));
 		check("the other keys in the row carry no count", !plus("k2") && !plus("k3"));
 		check("a single key counts every running meeting it hides", plus("solo") === "3", plus("solo"));
-		check("an unanswered invitation is striped", text("k3").includes('stroke-opacity="0.14"'));
-		check("an accepted one is not", !text("k2").includes('stroke-opacity="0.14"'));
+		check("an unanswered invitation is striped", text("k3").includes("M-135 144L9 0"));
+		check("an accepted one is not", !text("k2").includes("M-135 144L9 0"));
 		check("a declined invitation shows nowhere", ["k1", "k2", "k3", "solo", "plus-key"].every((c) => !text(c).includes("Board Prep")));
 		board("06-overlap", "fixture=overlap: four running, one unanswered; +1 on the row's last key");
 	});

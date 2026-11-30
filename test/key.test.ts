@@ -138,7 +138,7 @@ test("the ring fills by real length, not pathLength, so every renderer draws one
 });
 
 test("an unanswered or maybe invitation is striped; an accepted one is not", () => {
-	const striped = /stroke-opacity="0\.1\d"/;
+	const striped = /M-135 144L9 0/;
 	for (const rsvp of ["tentative", "pending"] as const) {
 		assert.match(keySvg(view(30, {}, { rsvp })), striped, rsvp);
 		assert.match(keySvg(view(-5, {}, { rsvp })), striped, `${rsvp}, running`);

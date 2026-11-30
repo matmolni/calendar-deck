@@ -16,6 +16,8 @@ import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from 
 /** Neutrals, and one saturated colour per urgency band. */
 const BG = "#101216";
 const TRACK = "#2a2e36";
+/** Pinstripes on the dark key: a grey only just off the background. */
+const STRIPE = "#1f2228";
 const TEXT = "#f2f4f7";
 const DIM = "#9aa1ab";
 const SUB = "#c9ced6";
@@ -144,10 +146,11 @@ function pill(label: string, bg: string): string {
  * than a <pattern>, which Qt's SVG renderer does not support; lines running
  * off the canvas are simply cut by it.
  */
-function stripes(color: string, opacity: number): string {
+function stripes(color = STRIPE, opacity = 1): string {
 	let d = "";
 	for (let x = -KEY + 9; x < KEY; x += 18) d += `M${x} ${KEY}L${x + KEY} 0`;
-	return `<path d="${d}" fill="none" stroke="${color}" stroke-width="6" stroke-opacity="${opacity}"/>`;
+	const fade = opacity < 1 ? ` stroke-opacity="${opacity}"` : "";
+	return `<path d="${d}" fill="none" stroke="${color}" stroke-width="6"${fade}/>`;
 }
 
 /**
@@ -229,7 +232,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 		// with the word on the key so the grey is never mistaken for "calm".
 		const countdown = running ? leftLabel(endMs - now) : formatCountdown(msUntil, false, dayOffset);
 		return (
-			(unsure ? stripes(DIM, 0.12) : "") +
+			(unsure ? stripes() : "") +
 			ring(null, 0) +
 			text(21, 33, "STALE", 16, AMBER, 800, "start") +
 			figure(countdown, DIM, "", DIM, lift) +
@@ -256,7 +259,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 
 	if (running) {
 		return (
-			(unsure ? stripes(AMBER, 0.14) : "") +
+			(unsure ? stripes() : "") +
 			ring(BAND.running, fill) +
 			text(21, 33, "NOW", 18, GREEN, 800, "start") +
 			(view.hasLink ? pill("JOIN", GREEN) : "") +
@@ -275,7 +278,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const big = minutes ? figure(minutes[1]!, color, "min", DIM, lift) : figure(countdown, color, "", DIM, lift);
 	const topSize = [...when].length > 5 ? 16 : 18;
 	return (
-		(unsure ? stripes(AMBER, 0.14) : "") +
+		(unsure ? stripes() : "") +
 		ring(BAND[band], fill) +
 		text(21, 33, when, topSize, DIM, 700, "start") +
 		(view.hasLink ? camera(band === "calm" ? DIM : color) : "") +
