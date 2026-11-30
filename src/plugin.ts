@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { NextMeeting } from "./actions/next-meeting.js";
 import { NextMeetingKey } from "./actions/next-meeting-key.js";
 import { Announcer } from "./announce.js";
-import { CalendarStore, type MergedEvent } from "./calendar/store.js";
+import { CalendarStore, type MergedEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
 import { KeyController } from "./keys/controller.js";
 import { macSystem } from "./system.js";
 
@@ -120,7 +120,7 @@ function applyFixture(name: string): void {
 		dayStart: midnight(nowSec + offsetSec),
 		availability: 0 as const,
 		status: 1 as const,
-		calId: "fixture",
+		calId: SAMPLE_CALENDAR,
 		calName: "Fixture",
 		location: "/TestRoom",
 		urls: link ? ["https://teams.microsoft.com/l/meetup-join/19%3afixture%40thread.v2/0"] : [],
@@ -171,6 +171,24 @@ function applyFixture(name: string): void {
 					fake(-60, "Release Sync"),
 					fake(1_800, "Design Crit", 1, false, { rsvp: "tentative" }),
 					fake(2_400, "Board Prep", 1, false, { rsvp: "declined" }),
+				],
+			});
+			break;
+		case "invites":
+			// Invitations not yet accepted, in every urgency band, and a declined
+			// one that must not show.
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [
+					fake(-300, "Vendor Call", 1, true, { rsvp: "pending" }),
+					fake(90, "Sprint Review", 1, true, { rsvp: "tentative" }),
+					fake(1_500, "Design Crit", 1, false, { rsvp: "pending" }),
+					fake(1_600, "Board Prep", 1, false, { rsvp: "declined" }),
+					fake(7_200, "1:1 with Lead", 1, false, { rsvp: "tentative" }),
 				],
 			});
 			break;

@@ -25,6 +25,13 @@ export type RawEvent = {
 	rsvp?: Rsvp;
 };
 
+/**
+ * The calendar id of the deep-link harness's sample events. They show on every
+ * key and dial whatever calendars it has chosen, so the samples can be tried
+ * on a real deck; a real EventKit id is a UUID and never this.
+ */
+export const SAMPLE_CALENDAR = "fixture";
+
 /** An invitation you said maybe to, or have not answered: shown, but marked. */
 export function isUnsure(ev: Pick<RawEvent, "rsvp">): boolean {
 	return ev.rsvp === "tentative" || ev.rsvp === "pending";
@@ -168,7 +175,7 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 	let kept = raw.filter((e) => e.rsvp !== "declined" && e.end * 1000 > now);
 	if (cfg.calendarIds.length > 0) {
 		const wanted = new Set(cfg.calendarIds);
-		kept = kept.filter((e) => wanted.has(e.calId));
+		kept = kept.filter((e) => wanted.has(e.calId) || e.calId === SAMPLE_CALENDAR);
 	}
 	if (cfg.hideFree) kept = kept.filter((e) => e.availability !== 1);
 	if (!cfg.showRunning) kept = kept.filter((e) => e.start * 1000 > now);

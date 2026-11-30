@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CONFIG, isUnsure, shapeEvents, type Config, type RawEvent } from "../src/calendar/store.js";
+import { DEFAULT_CONFIG, isUnsure, SAMPLE_CALENDAR, shapeEvents, type Config, type RawEvent } from "../src/calendar/store.js";
 
 const NOW = Date.UTC(2026, 9, 16, 9, 0, 0);
 const nowSec = Math.round(NOW / 1000);
@@ -156,4 +156,9 @@ test("duplicates only collapse within the calendars a dial actually selected", (
 	];
 	assert.equal(shapeEvents(union, cfg({ calendarIds: ["work"] }), NOW)[0]!.mergedCount, 1);
 	assert.equal(shapeEvents(union, cfg({ calendarIds: ["work", "colleague"] }), NOW)[0]!.mergedCount, 2);
+});
+
+test("the harness's sample events show whatever calendars a key has chosen", () => {
+	const out = shapeEvents([raw(600, { calId: SAMPLE_CALENDAR }), raw(700, { calId: "other" })], cfg({ calendarIds: ["mine"] }), NOW);
+	assert.deepEqual(out.map((e) => e.calId), [SAMPLE_CALENDAR]);
 });
