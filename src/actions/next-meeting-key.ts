@@ -77,6 +77,13 @@ export class NextMeetingKey extends SingletonAction<JsonObject> {
 					this.keys.applyCalendarsToRow(ev.action.id, payload.calendarIds as string[]);
 				}
 				break;
+			case "getPlacement":
+				await streamDeck.ui.sendToPropertyInspector({ event: "placement", ...this.keys.placement(ev.action.id) });
+				break;
+			case "syncPage":
+				this.keys.syncPage(ev.action.id);
+				await streamDeck.ui.sendToPropertyInspector({ event: "placement", ...this.keys.placement(ev.action.id) });
+				break;
 			case "requestAccess": {
 				const status = await this.store.requestAccess();
 				if (status === 3) await this.keys.ensureDefaultSelection(ev.action.id);
@@ -98,7 +105,7 @@ export class NextMeetingKey extends SingletonAction<JsonObject> {
 			event: "calendars",
 			calendars,
 			authKind: this.store.getState().kind,
-			rowSize: this.keys.rowSize(id),
+			...this.keys.placement(id),
 		});
 	}
 }

@@ -229,6 +229,26 @@ try {
 		const ids = (c) => JSON.stringify(host.settings.get(c)?.calendarIds);
 		check("every key in the row gets the calendars", ["k1", "k2", "k3"].every((c) => ids(c) === '["work","team"]'), ["k1", "k2", "k3"].map(ids).join(" "));
 		check("a key in another row keeps its own", ids("solo") === "[]", ids("solo"));
+		check("the inspector learns how many keys the page has", sent?.pageSize === 4 && sent?.position === 1, JSON.stringify(sent));
+	});
+
+	await phase("a new key joins the row; the page can be made one row", async () => {
+		host.willAppear({ context: "fresh", action: KEY_UUID, coordinates: { column: 0, row: 0 }, settings: {} });
+		await host.waitFor(() => host.settings.get("fresh")?.calendarIds?.length === 2, 3000, "new key settings");
+		const ids = (c) => JSON.stringify(host.settings.get(c)?.calendarIds);
+		check("a key placed beside the row takes its settings", ids("fresh") === '["work","team"]', ids("fresh"));
+
+		host.propertyInspectorDidAppear("solo");
+		host.sendToPlugin("solo", { event: "syncPage" });
+		await host.waitFor(
+			() => host.messagesFromPlugin("sendToPropertyInspector").some((m) => m.msg.payload?.event === "placement"),
+			3000,
+			"placement after the sync",
+		);
+		const placement = host.messagesFromPlugin("sendToPropertyInspector").filter((m) => m.msg.payload?.event === "placement").at(-1)?.msg.payload;
+		check("copying to the page gives every key on it these settings", ["k1", "k2", "k3", "fresh"].every((c) => ids(c) === "[]" && host.settings.get(c)?.hideFree === false), ["k1", "k2", "k3", "fresh"].map(ids).join(" "));
+		check("so the whole page is one row", placement?.rowSize === 5 && placement?.pageSize === 5, JSON.stringify(placement));
+		check("a key on another device is left alone", host.settings.get("plus-key")?.hideFree !== false);
 	});
 
 	const pings = [];

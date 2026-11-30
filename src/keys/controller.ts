@@ -88,7 +88,14 @@ export class KeyController {
 	}
 
 	add(id: string, handle: KeyHandle, settings: JsonObject = {}): void {
-		const cfg = readConfig(settings as Partial<Config>);
+		let cfg = readConfig(settings as Partial<Config>);
+		// A key just placed beside others joins them: it takes the settings of the
+		// nearest key on the page, so it continues their row instead of starting one.
+		const model = cfg.configured ? undefined : this.#nearest(handle);
+		if (model) {
+			cfg = { ...model.cfg };
+			handle.setSettings(cfg).catch((err) => this.#opts.log.error(`save settings failed: ${err}`));
+		}
 		this.#instances.set(id, { handle, cfg });
 		this.#rendered.delete(id);
 		const { store } = this.#opts;
@@ -240,6 +247,59 @@ export class KeyController {
 	/** How many keys share this key's row, for the calendar picker's "apply to the row". */
 	rowSize(id: string): number {
 		return this.#rowOf(id).length;
+	}
+
+	/** Every Next Meeting key on this key's page, this one included: same device, and only visible keys exist. */
+	#pageOf(id: string): string[] {
+		const inst = this.#instances.get(id);
+		if (!inst) return [];
+		return [...this.#instances].filter(([, other]) => other.handle.deviceId === inst.handle.deviceId).map(([key]) => key);
+	}
+
+	/** For the inspector: this key's place in its row, and how many keys the page has. */
+	placement(id: string): { rowSize: number; position: number; pageSize: number } {
+		return {
+			rowSize: this.#rowOf(id).length,
+			position: (this.#slots().get(id) ?? 0) + 1,
+			pageSize: this.#pageOf(id).length,
+		};
+	}
+
+	/**
+	 * Gives every other key on this key's page all of this key's settings, so
+	 * they form one row. Returns how many keys changed.
+	 */
+	syncPage(id: string): number {
+		const source = this.#instances.get(id);
+		if (!source) return 0;
+		let changed = 0;
+		for (const key of this.#pageOf(id)) {
+			if (key === id) continue;
+			const inst = this.#instances.get(key)!;
+			inst.cfg = { ...source.cfg, calendarIds: [...source.cfg.calendarIds], extraHosts: [...source.cfg.extraHosts] };
+			inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings for ${key} failed: ${err}`));
+			this.#opts.store.setSelection(key, inst.cfg.calendarIds);
+			changed++;
+		}
+		this.render();
+		return changed;
+	}
+
+	/** The configured key closest to where this one was placed, on the same device. */
+	#nearest(handle: KeyHandle): Instance | undefined {
+		const at = handle.coordinates ?? { column: 0, row: 0 };
+		let best: Instance | undefined;
+		let bestDistance = Infinity;
+		for (const inst of this.#instances.values()) {
+			if (inst.handle.deviceId !== handle.deviceId || !inst.cfg.configured) continue;
+			const c = inst.handle.coordinates ?? { column: 0, row: 0 };
+			const distance = Math.abs(c.column - at.column) + Math.abs(c.row - at.row);
+			if (distance < bestDistance) {
+				best = inst;
+				bestDistance = distance;
+			}
+		}
+		return best;
 	}
 
 	/**

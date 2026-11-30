@@ -62,7 +62,7 @@
 			const icloud = sources().find((s) => s.querySelector(".name").textContent === "iCloud");
 			check("with many calendars, accounts with nothing selected start folded", !icloud.classList.contains("open"));
 			check("the count says how many are selected", /2 of 37 selected/.test(d.getElementById("count").textContent), d.getElementById("count").textContent);
-			check("the row option shows for a key in a row of 3", !d.getElementById("rowOption").hidden && /3 keys/.test(d.getElementById("rowText").textContent));
+			check("the row option shows for a key in a row of 3", !d.getElementById("rowOption").hidden && /other 2 keys/.test(d.getElementById("rowText").textContent));
 
 			const search = d.getElementById("search");
 			search.value = "eszter";

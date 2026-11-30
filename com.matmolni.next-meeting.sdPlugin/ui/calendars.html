@@ -120,7 +120,7 @@
 		<main id="list"><p class="empty">Loading calendars…</p></main>
 
 		<footer>
-			<label id="rowOption" hidden><input type="checkbox" id="applyRow" checked /> <span id="rowText"></span></label>
+			<label id="rowOption" hidden title="Keys with the same calendars show the next meetings in turn. Changing only this key would take it out of the row."><input type="checkbox" id="applyRow" checked /> <span id="rowText"></span></label>
 			<span class="spacer" id="rowSpacer"></span>
 			<button class="primary" id="done">Done</button>
 		</footer>
@@ -220,7 +220,7 @@
 				const showRow = isKey && state.rowSize > 1;
 				$("rowOption").hidden = !showRow;
 				$("rowSpacer").hidden = showRow;
-				$("rowText").textContent = `Use for all ${state.rowSize} keys in this row`;
+				$("rowText").textContent = `Also change the other ${state.rowSize - 1} key${state.rowSize === 2 ? "" : "s"} in this row`;
 
 				if (!state.listLoaded) {
 					list.innerHTML = '<p class="empty">Loading calendars…</p>';

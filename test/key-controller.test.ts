@@ -321,3 +321,44 @@ test("with running meetings hidden, a start still chimes", () => {
 	keys.render();
 	assert.deepEqual(played, ["Ping"]);
 });
+
+test("a key placed next to a row takes the nearest key's settings and continues the row", () => {
+	const saved: JsonObject[] = [];
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, { ...configured, hideFree: false, soundName: "Glass" });
+	keys.add("k2", k2, { ...configured, hideFree: false, soundName: "Glass" });
+	const fresh = { ...key(2), setSettings: async (s: JsonObject) => void saved.push(s) };
+	keys.add("k3", fresh, {});
+	assert.equal(saved.length, 1, "its settings are saved with it");
+	assert.equal(saved[0]?.hideFree, false);
+	assert.equal(saved[0]?.soundName, "Glass");
+	assert.deepEqual(keys.placement("k3"), { rowSize: 3, position: 3, pageSize: 3 });
+	assert.match(fresh.last(), />Planning</, "it shows the third event");
+});
+
+test("a key placed on another device does not copy this one's", () => {
+	keys.add("k1", key(0), { ...configured, hideFree: false });
+	const saved: JsonObject[] = [];
+	keys.add("xl", { ...key(0, 0, "xl"), setSettings: async (s: JsonObject) => void saved.push(s) }, {});
+	assert.deepEqual(saved, []);
+});
+
+test("copying a key's settings to its page makes one row of every key on it", () => {
+	const saved = new Map<string, JsonObject>();
+	const tracked = (column: number, id: string, device = "deck"): FakeKey => {
+		const k = key(column, 0, device);
+		k.setSettings = async (s: JsonObject) => void saved.set(id, s);
+		return k;
+	};
+	keys.add("k1", tracked(0, "k1"), configured);
+	keys.add("k2", tracked(1, "k2"), configured);
+	keys.add("k3", tracked(2, "k3"), { configured: true, calendarIds: ["home"], sound: false });
+	keys.add("xl", tracked(0, "xl", "xl"), { configured: true, calendarIds: ["home"] });
+	assert.deepEqual(keys.placement("k3"), { rowSize: 1, position: 1, pageSize: 3 });
+
+	assert.equal(keys.syncPage("k1"), 2);
+	assert.deepEqual(saved.get("k3")?.calendarIds, ["work"]);
+	assert.equal(saved.get("k3")?.sound, true);
+	assert.equal(saved.has("xl"), false, "a key on another device is left alone");
+	assert.deepEqual(keys.placement("k3"), { rowSize: 3, position: 3, pageSize: 3 });
+});
