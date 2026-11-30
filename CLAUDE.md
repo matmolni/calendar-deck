@@ -42,7 +42,7 @@ they open to install (the README links
   without a CHANGELOG section; `version` runs `scripts/release/sync-version.mjs`), commits and tags
   `v<x.y.z>`.
 - `git push --follow-tags` publishes: `.github/workflows/release.yml` runs on
-  `v*` tags (macOS runner): the version's CHANGELOG section
+  `v*` tags (Linux runner; nothing in the build needs macOS): the version's CHANGELOG section
   (`scripts/release/notes.mjs`), npm ci, typecheck, unit tests, `npm run pack`,
   then `gh release create` with the file and those notes. e2e is not run there
   (it needs rsvg-convert); run it locally before tagging.
