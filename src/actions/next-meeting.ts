@@ -89,7 +89,7 @@ function clamp(n: number, lo: number, hi: number): number {
 	return Math.max(lo, Math.min(hi, n));
 }
 
-@action({ UUID: "com.derpixler.next-meeting.dial" })
+@action({ UUID: "com.matmolni.next-meeting.dial" })
 export class NextMeeting extends SingletonAction<Settings> {
 	readonly #store: CalendarStore;
 	#instances = new Map<string, Inst>();

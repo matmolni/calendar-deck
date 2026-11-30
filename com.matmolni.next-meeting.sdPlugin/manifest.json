@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "Next Meeting",
 	"Version": "0.1.0.0",
-	"Author": "René Reimann",
+	"Author": "Máté Molnár, René Reimann",
 	"Description": "Shows the next event from the local macOS Calendar on a Stream Deck + dial, with the time remaining until it starts. Rotate to browse upcoming events, press to join the meeting. Reads EventKit directly, so no calendar feed URLs are needed.",
 	"Category": "Next Meeting",
 	"CategoryIcon": "imgs/plugin/category-icon",
@@ -22,11 +22,11 @@
 		"Version": "24",
 		"Debug": "enabled"
 	},
-	"UUID": "com.derpixler.next-meeting",
+	"UUID": "com.matmolni.next-meeting",
 	"Actions": [
 		{
 			"Name": "Next Meeting",
-			"UUID": "com.derpixler.next-meeting.dial",
+			"UUID": "com.matmolni.next-meeting.dial",
 			"Icon": "imgs/actions/next-meeting/icon",
 			"Tooltip": "Next calendar event with a countdown. Rotate to browse upcoming events, press to open the meeting link.",
 			"Controllers": [
@@ -47,5 +47,5 @@
 			}
 		}
 	],
-	"URL": "https://github.com/derpixler/elgato-streamdeck-next-meeting-from-ical"
+	"URL": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical"
 }

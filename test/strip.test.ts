@@ -303,7 +303,7 @@ test("the lit backdrop matches the layout and cannot cover the bar", () => {
 	// must stop above the bar by geometry rather than by layering. Checked
 	// against the real layout so the two cannot drift apart.
 	const layout = JSON.parse(
-		readFileSync(new URL("../../com.derpixler.next-meeting.sdPlugin/layouts/next-meeting.json", import.meta.url), "utf8"),
+		readFileSync(new URL("../../com.matmolni.next-meeting.sdPlugin/layouts/next-meeting.json", import.meta.url), "utf8"),
 	) as { items: Array<{ key: string; rect: [number, number, number, number] }> };
 
 	const canvas = layout.items.find((i) => i.key === "canvas")!;
@@ -317,7 +317,7 @@ test("the lit backdrop matches the layout and cannot cover the bar", () => {
 	const withValue = canvas as unknown as { value: string };
 	assert.ok(withValue.value, "the backdrop must reference an image");
 	assert.ok(
-		existsSync(new URL(`../../com.derpixler.next-meeting.sdPlugin/${withValue.value}`, import.meta.url)),
+		existsSync(new URL(`../../com.matmolni.next-meeting.sdPlugin/${withValue.value}`, import.meta.url)),
 		`missing backdrop image: ${withValue.value}`,
 	);
 	// At runtime only `enabled` is sent, never an image value.

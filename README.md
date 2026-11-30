@@ -71,15 +71,15 @@ npm run build                       # rollup → bin/plugin.js
 npm test                            # unit tests for the pure modules
 npm run preview                     # print what the dial would show, right now
 npm run validate                    # layout bounds + overlap rules
-npx streamdeck link com.derpixler.next-meeting.sdPlugin
-npx streamdeck restart com.derpixler.next-meeting
+npx streamdeck link com.matmolni.next-meeting.sdPlugin
+npx streamdeck restart com.matmolni.next-meeting
 npm run watch                       # rebuild + restart on change
 ```
 
 Probe the calendar directly, which is the fastest debugging loop:
 
 ```sh
-P=com.derpixler.next-meeting.sdPlugin/scripts/calendar.js
+P=com.matmolni.next-meeting.sdPlugin/scripts/calendar.js
 CALX_MODE=status osascript -l JavaScript $P
 CALX_MODE=query CALX_DAYS=7 osascript -l JavaScript $P | jq '.events[:5]'
 CALX_MODE=calendars osascript -l JavaScript $P | jq -r '.calendars[] | "\(.source) | \(.name)"' | sort
@@ -88,21 +88,21 @@ CALX_MODE=calendars osascript -l JavaScript $P | jq -r '.calendars[] | "\(.sourc
 Test render states on the hardware without waiting for a real meeting:
 
 ```sh
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=imminent"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=starting"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=running"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=empty"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=stale"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=live"   # back to real data
-open "streamdeck://plugins/message/com.derpixler.next-meeting/clock=+00:04:30"
-open "streamdeck://plugins/message/com.derpixler.next-meeting/clock=reset"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=imminent"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=starting"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=running"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=empty"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=stale"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=live"   # back to real data
+open "streamdeck://plugins/message/com.matmolni.next-meeting/clock=+00:04:30"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/clock=reset"
 ```
 
 `migrate` copies settings saved before the move to per-dial settings onto every
 visible dial — a one-off, and it overwrites what those dials currently have:
 
 ```sh
-open "streamdeck://plugins/message/com.derpixler.next-meeting/migrate"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/migrate"
 ```
 
 `dump` logs what each dial is actually working with — the event order, which ones
@@ -110,13 +110,13 @@ are already running, and how many calendars are selected. It is the quickest
 answer to "why is *that* on the strip?":
 
 ```sh
-open "streamdeck://plugins/message/com.derpixler.next-meeting/dump"
+open "streamdeck://plugins/message/com.matmolni.next-meeting/dump"
 ```
 
 A fixture freezes the calendar probe, so it stays on screen until you send
 `fixture=live`.
 
-Logs: `com.derpixler.next-meeting.sdPlugin/logs/`.
+Logs: `com.matmolni.next-meeting.sdPlugin/logs/`.
 
 ## Colour, the start signal and the sound
 
@@ -238,9 +238,9 @@ How much the strip can actually take per second is undocumented, so the rate is
 tunable at runtime — no rebuild, no restart:
 
 ```sh
-open "streamdeck://plugins/message/com.derpixler.next-meeting/scroll=180"      # step only
-open "streamdeck://plugins/message/com.derpixler.next-meeting/scroll=120,2000" # step,hold
-open "streamdeck://plugins/message/com.derpixler.next-meeting/scroll=300,3000" # calmer
+open "streamdeck://plugins/message/com.matmolni.next-meeting/scroll=180"      # step only
+open "streamdeck://plugins/message/com.matmolni.next-meeting/scroll=120,2000" # step,hold
+open "streamdeck://plugins/message/com.matmolni.next-meeting/scroll=300,3000" # calmer
 ```
 
 Every dial re-anchors on change, so the effect is visible immediately. Once a

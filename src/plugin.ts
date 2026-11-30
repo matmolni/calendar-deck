@@ -25,7 +25,7 @@ streamDeck.system.onSystemDidWakeUp(() => {
 /**
  * Dev harness. One-way deep links need no registration, so every render state
  * is a one-command check on real hardware:
- *   open "streamdeck://plugins/message/com.derpixler.next-meeting/fixture=imminent"
+ *   open "streamdeck://plugins/message/com.matmolni.next-meeting/fixture=imminent"
  */
 streamDeck.system.onDidReceiveDeepLink((ev) => {
 	const [key, value] = ev.url.path.replace(/^\//, "").split("=");

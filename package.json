@@ -7,7 +7,7 @@
 	"license": "MIT",
 	"scripts": {
 		"build": "rollup -c",
-		"watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.derpixler.next-meeting\"",
+		"watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.matmolni.next-meeting\"",
 		"validate": "streamdeck validate",
 		"test": "tsc -p tsconfig.test.json && node --test .test-build/test/*.test.js",
 		"preview": "tsc -p tsconfig.test.json && node .test-build/test/preview.js"
@@ -28,14 +28,14 @@
 		"@elgato/streamdeck": "^3.0.2",
 		"@elgato/utils": "^0.6.1"
 	},
-	"author": "René Reimann (https://github.com/derpixler)",
-	"homepage": "https://github.com/derpixler/elgato-streamdeck-next-meeting-from-ical#readme",
+	"author": "Máté Molnár (https://github.com/matmolni), based on work by René Reimann (https://github.com/derpixler)",
+	"homepage": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical#readme",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/derpixler/elgato-streamdeck-next-meeting-from-ical.git"
+		"url": "git+https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical.git"
 	},
 	"bugs": {
-		"url": "https://github.com/derpixler/elgato-streamdeck-next-meeting-from-ical/issues"
+		"url": "https://github.com/matmolni/elgato-streamdeck-next-meeting-from-ical/issues"
 	},
 	"keywords": [
 		"stream-deck",
