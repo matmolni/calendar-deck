@@ -214,11 +214,11 @@
 				const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 				let status;
 				if (rowSize === pageSize) {
-					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Meeting keys on this page have the same settings, so they show the next meetings in turn.`;
+					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Meeting keys on this page have the same settings, so they show the next meetings in turn. Filter, link and sound changes here apply to all of them.`;
 				} else if (rowSize === 1) {
 					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows meetings on its own instead of continuing their row.`;
 				} else {
-					status = `This is key ${position} of a row of ${rowSize}. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} meetings separately.`;
+					status = `This is key ${position} of a row of ${rowSize}; filter, link and sound changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} meetings separately.`;
 				}
 				$("page-status").textContent = status;
 				$("syncPage").hidden = rowSize === pageSize;

@@ -362,3 +362,35 @@ test("copying a key's settings to its page makes one row of every key on it", ()
 	assert.equal(saved.has("xl"), false, "a key on another device is left alone");
 	assert.deepEqual(keys.placement("k3"), { rowSize: 3, position: 3, pageSize: 3 });
 });
+
+test("a filter or sound change on one key goes to its whole row, and the row stays one", () => {
+	const saved = new Map<string, JsonObject>();
+	const tracked = (column: number, id: string, row = 0): FakeKey => {
+		const k = key(column, row);
+		k.setSettings = async (s: JsonObject) => void saved.set(id, s);
+		return k;
+	};
+	keys.add("k1", tracked(0, "k1"), configured);
+	keys.add("k2", tracked(1, "k2"), configured);
+	keys.add("k3", tracked(2, "k3"), configured);
+	keys.add("home", tracked(0, "home", 2), { configured: true, calendarIds: ["home"] });
+
+	keys.updateSettings("k2", { ...configured, hideFree: false, soundName: "Glass" });
+	for (const id of ["k1", "k3"]) {
+		assert.equal(saved.get(id)?.hideFree, false, id);
+		assert.equal(saved.get(id)?.soundName, "Glass", id);
+	}
+	assert.equal(saved.has("home"), false, "another row is left alone");
+	assert.equal(keys.rowSize("k2"), 3);
+});
+
+test("calendars changed for one key only are not passed on", () => {
+	const saved = new Map<string, JsonObject>();
+	const [k1, k2] = [key(0), key(1)];
+	k1.setSettings = async (s: JsonObject) => void saved.set("k1", s);
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	keys.updateSettings("k2", { configured: true, calendarIds: ["home"] });
+	assert.equal(saved.has("k1"), false);
+	assert.equal(keys.rowSize("k1"), 1);
+});

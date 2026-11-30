@@ -251,6 +251,14 @@ try {
 		check("a key on another device is left alone", host.settings.get("plus-key")?.hideFree !== false);
 	});
 
+	await phase("a sound or filter change in one key's inspector reaches its whole row", async () => {
+		host.inspectorSetSettings("k3", { ...host.settings.get("k3"), sound: false, dedupe: false });
+		await host.waitFor(() => host.settings.get("fresh")?.sound === false, 3000, "row settings");
+		const row = ["k1", "k2", "fresh", "solo"];
+		check("every key in the row takes the change", row.every((c) => host.settings.get(c)?.sound === false && host.settings.get(c)?.dedupe === false), row.map((c) => `${c}:${host.settings.get(c)?.sound}`).join(" "));
+		check("a key on another device keeps its own", host.settings.get("plus-key")?.sound !== false);
+	});
+
 	const pings = [];
 	for (let i = 0; i < 3; i++) pings.push(await host.ping());
 	check("plugin stays responsive", Math.max(...pings) < 200, `${pings.map((p) => p.toFixed(1)).join(", ")} ms`);

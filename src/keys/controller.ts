@@ -71,6 +71,13 @@ export type KeyControllerOptions = {
 
 type Instance = { handle: KeyHandle; cfg: Config };
 
+/**
+ * Settings a change to one key passes on to the rest of its row, so editing a
+ * filter or the sound never quietly splits the row. Calendars are not among
+ * them: the calendar window asks whether to change the row (applyCalendarsToRow).
+ */
+const ROW_SETTINGS = ["dedupe", "hideFree", "showRunning", "sound", "soundName", "roomBaseUrl", "extraHosts"] as const;
+
 const VIEWER = "keys";
 
 export class KeyController {
@@ -123,11 +130,26 @@ export class KeyController {
 		this.render();
 	}
 
+	/**
+	 * A key's settings changed in its inspector. Filter, link and sound changes
+	 * go to every key of the row it was in, so the row stays one row.
+	 */
 	updateSettings(id: string, settings: JsonObject): void {
 		const inst = this.#instances.get(id);
 		if (!inst) return;
-		inst.cfg = readConfig(settings as Partial<Config>);
-		this.#opts.store.setSelection(id, inst.cfg.calendarIds);
+		const next = readConfig(settings as Partial<Config>);
+		const row = this.#rowOf(id).filter((key) => key !== id);
+		const changed = ROW_SETTINGS.filter((field) => JSON.stringify(inst.cfg[field]) !== JSON.stringify(next[field]));
+		inst.cfg = next;
+		this.#opts.store.setSelection(id, next.calendarIds);
+		if (changed.length > 0) {
+			const patch = Object.fromEntries(changed.map((field) => [field, structuredClone(next[field])]));
+			for (const key of row) {
+				const other = this.#instances.get(key)!;
+				other.cfg = { ...other.cfg, ...patch };
+				other.handle.setSettings(other.cfg).catch((err) => this.#opts.log.error(`save settings for ${key} failed: ${err}`));
+			}
+		}
 		this.render();
 	}
 

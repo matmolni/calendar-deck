@@ -58,6 +58,12 @@ remove one and the rest move up. Keys with other calendars, or on another
 device, start a row of their own, so a "work" row and a "home" row can sit on
 the same page. Only visible keys count, so a key on another page is never a gap.
 
+A row stays a row: a key placed beside it takes the nearest key's settings, and
+a filter, link or sound change in one key's inspector goes to every key of its
+row. Calendars are the exception; the calendar window asks whether to change
+the whole row or just this key. Under **Keys on this page** the inspector says
+which row a key is in and can copy its settings to every key on the page.
+
 **Overlapping meetings.** Events are ordered by start, and a running meeting
 keeps its key until it ends; nothing jumps ahead of it, since only you know
 which of two overlapping meetings you are in. A row shows overlapping meetings
