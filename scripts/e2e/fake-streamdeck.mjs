@@ -1,6 +1,4 @@
 /**
- * Adapted from Resilient-Software/herdr-opendeck (Apache-2.0); see NOTICE.
- *
  * A fake Elgato Stream Deck host for end-to-end plugin tests.
  *
  * Speaks the plugin side of the Stream Deck SDK websocket protocol (the

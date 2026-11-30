@@ -1,6 +1,4 @@
 /**
- * Adapted from Resilient-Software/herdr-opendeck (Apache-2.0); see NOTICE.
- *
  * Turns captured key images into PNGs a human (or a model) can look at:
  * one PNG per key, and a composite of the whole device face. Uses
  * rsvg-convert (librsvg), which is close to but not identical to the
