@@ -6,3 +6,5 @@ node_modules/
 *.tsbuildinfo
 
 .test-build/
+e2e-out/
+.e2e/
