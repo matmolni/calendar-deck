@@ -79,7 +79,7 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 				timeZone: st.tz,
 			}).format(new Date(e.start * 1000));
 			streamDeck.logger.info(
-				`  [${i}] ${clock} ${running ? "RUNNING" : `in ${startsIn}min`} ×${e.mergedCount} "${e.title}" (${e.calName})`,
+				`  [${i}] ${clock} ${running ? "RUNNING" : `in ${startsIn}min`} ×${e.mergedCount} "${e.title}" (${e.calName}) rsvp=${e.rsvp ?? "?"}`,
 			);
 		});
 		return;
