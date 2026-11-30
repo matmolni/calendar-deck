@@ -2,6 +2,12 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { Logger } from "@elgato/utils/logging";
 
+/**
+ * Your answer to an invitation: "pending" is not answered yet, "none" means
+ * the event is not an invitation to you (your own, or you organise it).
+ */
+export type Rsvp = "accepted" | "declined" | "tentative" | "pending" | "none";
+
 /** Raw event as emitted by scripts/calendar.js. All times are epoch SECONDS. */
 export type RawEvent = {
 	id: string;
@@ -15,7 +21,14 @@ export type RawEvent = {
 	calName: string;
 	location: string;
 	urls: string[];
+	/** Missing from probes older than the field, and from fixtures: treated as "none". */
+	rsvp?: Rsvp;
 };
+
+/** An invitation you said maybe to, or have not answered: shown, but marked. */
+export function isUnsure(ev: Pick<RawEvent, "rsvp">): boolean {
+	return ev.rsvp === "tentative" || ev.rsvp === "pending";
+}
 
 /** An event after duplicate collapsing; `mergedCount` is 1 when nothing merged. */
 export type MergedEvent = RawEvent & { mergedCount: number };
@@ -143,12 +156,16 @@ const BACKOFF = [5_000, 10_000, 30_000, 60_000];
  * "Sprint Review" x7 and "SprintReview" into one entry. It cannot collapse the
  * same meeting under genuinely different titles, and nothing could.
  *
+ * Invitations you declined are dropped outright, and so are events that have
+ * ended since the last read (the read only fetches from "now" on, so they
+ * linger until the next one).
+ *
  * The calendar filter matters here and not only in the query: one probe serves
  * every dial by asking for the union of their selections, so each dial has to
  * narrow the result to its own calendars or it would see the other dials'.
  */
 export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEvent[] {
-	let kept = raw;
+	let kept = raw.filter((e) => e.rsvp !== "declined" && e.end * 1000 > now);
 	if (cfg.calendarIds.length > 0) {
 		const wanted = new Set(cfg.calendarIds);
 		kept = kept.filter((e) => wanted.has(e.calId));
@@ -164,8 +181,11 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 	for (const e of kept) {
 		const key = `${e.start}|${e.title.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
 		const hit = byKey.get(key);
-		if (hit) hit.mergedCount += 1;
-		else byKey.set(key, { ...e, mergedCount: 1 });
+		if (hit) {
+			hit.mergedCount += 1;
+			// The same meeting on two calendars: an answered copy outranks an unsure one.
+			if (isUnsure(hit) && !isUnsure(e)) hit.rsvp = e.rsvp;
+		} else byKey.set(key, { ...e, mergedCount: 1 });
 	}
 	return [...byKey.values()].sort((a, b) => a.start - b.start);
 }
@@ -538,10 +558,12 @@ export class CalendarStore {
 	 */
 	#armBoundary(): void {
 		clearTimeout(this.#boundaryTimer);
-		const next = this.#state.events[0];
-		if (!next) return;
 		const now = this.now();
-		const edges = [next.start * 1000 + 1_000, next.end * 1000 + 1_000].filter((t) => t > now);
+		// Every event's edges, not just the first's: an overlapping meeting
+		// starting or ending changes the list (and chimes) just the same.
+		const edges = this.#state.events
+			.flatMap((e) => [e.start * 1000 + 1_000, e.end * 1000 + 1_000])
+			.filter((t) => t > now);
 		if (edges.length === 0) return;
 		const delay = Math.min(...edges) - now;
 		if (delay > 12 * 3600 * 1000) return;

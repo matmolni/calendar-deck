@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { NextMeeting } from "./actions/next-meeting.js";
 import { NextMeetingKey } from "./actions/next-meeting-key.js";
 import { Announcer } from "./announce.js";
-import { CalendarStore } from "./calendar/store.js";
+import { CalendarStore, type MergedEvent } from "./calendar/store.js";
 import { KeyController } from "./keys/controller.js";
 import { macSystem } from "./system.js";
 
@@ -112,7 +112,7 @@ function applyFixture(name: string): void {
 		return Math.round(d.getTime() / 1000);
 	};
 	const todayStart = midnight(nowSec);
-	const fake = (offsetSec: number, title: string, mergedCount = 1, link = false) => ({
+	const fake = (offsetSec: number, title: string, mergedCount = 1, link = false, over: Partial<MergedEvent> = {}) => ({
 		id: `fixture-${offsetSec}`,
 		title,
 		start: nowSec + offsetSec,
@@ -125,6 +125,7 @@ function applyFixture(name: string): void {
 		location: "/TestRoom",
 		urls: link ? ["https://teams.microsoft.com/l/meetup-join/19%3afixture%40thread.v2/0"] : [],
 		mergedCount,
+		...over,
 	});
 
 	switch (name) {
@@ -151,6 +152,25 @@ function applyFixture(name: string): void {
 					fake(1_800, "Design Crit"),
 					fake(7_200, "1:1 with Lead"),
 					fake(90_000, "Community Meetup"),
+				],
+			});
+			break;
+		case "overlap":
+			// Four meetings running at once (one not answered) and a "maybe" later:
+			// a row of three keys runs out of room, so its last key says +1.
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [
+					fake(-1_200, "Ops Daily", 1, true),
+					fake(-600, "Vendor Call", 1, false, { rsvp: "pending" }),
+					fake(-300, "Interview"),
+					fake(-60, "Release Sync"),
+					fake(1_800, "Design Crit", 1, false, { rsvp: "tentative" }),
+					fake(2_400, "Board Prep", 1, false, { rsvp: "declined" }),
 				],
 			});
 			break;

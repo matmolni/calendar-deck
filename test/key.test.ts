@@ -136,3 +136,26 @@ test("the ring fills by real length, not pathLength, so every renderer draws one
 	assert.ok(m, "a dashed ring");
 	assert.ok(Number(m[2]) >= Number(m[1]), "the gap is at least the whole ring: one dash, never a repeat");
 });
+
+test("an unanswered or maybe invitation is striped; an accepted one is not", () => {
+	const striped = /stroke-opacity="0\.1\d"/;
+	for (const rsvp of ["tentative", "pending"] as const) {
+		assert.match(keySvg(view(30, {}, { rsvp })), striped, rsvp);
+		assert.match(keySvg(view(-5, {}, { rsvp })), striped, `${rsvp}, running`);
+		assert.match(keySvg(view(1, {}, { rsvp })), striped, `${rsvp}, imminent`);
+	}
+	assert.doesNotMatch(keySvg(view(30, {}, { rsvp: "accepted" })), striped);
+	assert.doesNotMatch(keySvg(view(30)), striped);
+});
+
+test("the row's last key counts the running meetings it has no room for", () => {
+	const t = texts(keySvg(view(-5, { more: 2 }, { title: "Quarterly planning review" })));
+	assert.ok(t.includes("+2"), t.join(" | "));
+	assert.ok(t.includes("Quarterly…"), "the title gets one line");
+	assert.ok(!texts(keySvg(view(-5))).some((x) => x.startsWith("+")));
+});
+
+test("no colour is written as 8-digit hex, which Stream Deck's renderer misreads", () => {
+	const views: KeyView[] = [view(1), view(-5), view(30, { stale: true }), view(1, {}, { rsvp: "pending" })];
+	for (const v of views) assert.doesNotMatch(keySvg(v), /#[0-9a-f]{8}\b/i);
+});

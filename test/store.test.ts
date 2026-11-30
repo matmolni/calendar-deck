@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CONFIG, shapeEvents, type Config, type RawEvent } from "../src/calendar/store.js";
+import { DEFAULT_CONFIG, isUnsure, shapeEvents, type Config, type RawEvent } from "../src/calendar/store.js";
 
 const NOW = Date.UTC(2026, 9, 16, 9, 0, 0);
 const nowSec = Math.round(NOW / 1000);
@@ -81,6 +81,43 @@ test("an already finished event is never resurrected by the running filter", () 
 	// at all; if one slips through, hiding running events must still drop it.
 	const done = raw(-7_200);
 	assert.equal(shapeEvents([done], cfg({ showRunning: false }), NOW).length, 0);
+});
+
+test("a finished event left over from the last read drops out, whatever the settings", () => {
+	assert.equal(shapeEvents([raw(-7_200), raw(600)], cfg({ showRunning: true }), NOW).length, 1);
+});
+
+test("invitations you declined never show; maybe and unanswered ones do, marked unsure", () => {
+	const out = shapeEvents(
+		[
+			raw(600, { title: "Declined", rsvp: "declined" }),
+			raw(700, { title: "Maybe", rsvp: "tentative" }),
+			raw(800, { title: "Unanswered", rsvp: "pending" }),
+			raw(900, { title: "Accepted", rsvp: "accepted" }),
+			raw(1_000, { title: "Own" }),
+		],
+		cfg(),
+		NOW,
+	);
+	assert.deepEqual(
+		out.map((e) => [e.title, isUnsure(e)]),
+		[
+			["Maybe", true],
+			["Unanswered", true],
+			["Accepted", false],
+			["Own", false],
+		],
+	);
+});
+
+test("the same meeting on two calendars, accepted on one, is not marked unsure", () => {
+	const [merged] = shapeEvents(
+		[raw(600, { calName: "Shared", rsvp: "pending" }), raw(600, { calName: "Mine", rsvp: "accepted" })],
+		cfg(),
+		NOW,
+	);
+	assert.equal(merged?.mergedCount, 2);
+	assert.equal(isUnsure(merged!), false);
 });
 
 test("each dial sees only its own calendars, not the shared union", () => {

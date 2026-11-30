@@ -408,16 +408,18 @@ export class NextMeeting extends SingletonAction<Settings> {
 	}
 
 	/**
-	 * Chime once, when the next event starts. Deliberately tied to the event the
-	 * dial is actually counting down to, not to whatever the user has rotated to.
+	 * Chime when any of the dial's events starts, overlapping ones included,
+	 * not only the one it counts down to. Running events are looked at even
+	 * when the dial hides them, since hiding happens the moment they start.
+	 * Shared with the keys, so a dial and a key seeing the same start chime once.
 	 */
 	#announceStart(): void {
+		const { events } = this.#store.getState();
+		const now = this.#store.now();
 		for (const inst of this.#instances.values()) {
 			if (!inst.cfg.sound) continue;
-
-			const next = this.#viewFor(inst).events[0];
-			// Shared with the keys, so a dial and a key showing the same event chime once.
-			if (next && this.#announcer.shouldAnnounce(next)) this.#play(inst.cfg.soundName);
+			const candidates = shapeEvents(events, { ...inst.cfg, showRunning: true }, now);
+			if (this.#announcer.chime(candidates, now)) this.#play(inst.cfg.soundName);
 		}
 	}
 

@@ -58,6 +58,17 @@ remove one and the rest move up. Keys with other calendars, or on another
 device, start a row of their own, so a "work" row and a "home" row can sit on
 the same page. Only visible keys count, so a key on another page is never a gap.
 
+**Overlapping meetings.** Events are ordered by start, and a running meeting
+keeps its key until it ends; nothing jumps ahead of it, since only you know
+which of two overlapping meetings you are in. A row shows overlapping meetings
+side by side. When more meetings are running than the row has keys, its last
+key shows **`+N`**, the number of running meetings no key has room for.
+
+**Invitations.** Events you declined are not shown. Ones you answered "maybe"
+to, or have not answered yet, are shown with faint diagonal stripes (on the
+dial: `Maybe ·` before the calendar name). Your own events, and ones you
+organise, count as accepted.
+
 ## Why not an ICS feed
 
 Every off-the-shelf calendar plugin wants an authenticated `.ics` URL per
@@ -237,10 +248,13 @@ Self-hosted platforms cannot be guessed from a URL, so put their hosts in
 notes. If your invitations carry only a bare room path such as `/DevDaily` in the
 location field, set **"Meeting room base URL"** and pressing the dial joins it.
 
-**The sound** is one system sound at the start of the next event, chosen in the
-property inspector (default `Ping`, with a Play button to audition). It fires
-once per event, and only for an event whose start the plugin actually witnessed
-— otherwise every restart during a meeting would replay it.
+**The sound** is one system sound at the start of every event, chosen in the
+property inspector (default `Ping`, with a Play button to audition). Every
+start counts, including a meeting that overlaps the one on screen and one
+hidden because running meetings are hidden. It fires once per event, once for
+starts within a few seconds of each other, shared by dials and keys, and only
+for an event whose start the plugin actually witnessed — otherwise every
+restart during a meeting would replay it.
 
 ## Settings are per dial
 
@@ -267,7 +281,7 @@ reads `NOW`, with the bar switching to elapsed progress. Turn
 down to the next event that has not started yet.
 
 The filter is applied by time, not only at probe time: the store wakes a second
-after the displayed event starts and again after it ends (`#armBoundary`), so an
+after any event starts or ends (`#armBoundary`), so an
 event drops out the moment it starts rather than whenever the next probe
 happens to run. Toggling the setting re-filters the cached events immediately
 instead of waiting for a probe.

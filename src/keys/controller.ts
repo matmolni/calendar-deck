@@ -323,26 +323,42 @@ export class KeyController {
 				break;
 		}
 
-		const ev = this.#visibleEvents(inst)[slot];
+		const events = this.#visibleEvents(inst);
+		const ev = events[slot];
 		if (!ev) return first ? { kind: "empty", widened: state.widened } : { kind: "no-more" };
+		const now = this.#opts.store.now();
+		// The row's last key owns up to meetings running now that no key has room for.
+		const rowLength = this.#rowOf(id).length;
+		const more =
+			slot === rowLength - 1
+				? events.slice(rowLength).filter((e) => e.start * 1000 <= now && now < e.end * 1000).length
+				: 0;
 		return {
 			kind: "event",
 			event: ev,
-			now: this.#opts.store.now(),
+			now,
 			todayStart: state.todayStart,
 			tz: state.tz,
 			stale: state.stale,
 			hasLink: pickMeetingLink(ev, inst.cfg) !== null,
+			...(more > 0 ? { more } : {}),
 		};
 	}
 
-	/** One chime per event start, shared with the dial; only for keys that have sound on. */
+	/**
+	 * A chime for every start among a key's events, whether or not a key shows
+	 * that event (an overlapping meeting on a single key still chimes), shared
+	 * with the dial; only for keys that have sound on. Running events are
+	 * looked at even when the key hides them, since hiding happens at the start.
+	 */
 	#announce(): void {
-		const { announcer, system } = this.#opts;
+		const { announcer, store, system } = this.#opts;
+		const now = store.now();
+		const { events } = store.getState();
 		for (const inst of this.#instances.values()) {
 			if (!inst.cfg.sound) continue;
-			const next = this.#visibleEvents(inst)[0];
-			if (next && announcer.shouldAnnounce(next, this.#opts.store.now())) system.play(inst.cfg.soundName);
+			const candidates = shapeEvents(events, { ...inst.cfg, showRunning: true }, now);
+			if (announcer.chime(candidates, now)) system.play(inst.cfg.soundName);
 		}
 	}
 
@@ -377,6 +393,17 @@ export class KeyController {
 			const msUntil = ev.start * 1000 - now;
 			const running = msUntil <= 0 && now < ev.end * 1000;
 			delay = Math.min(delay, running || msUntil <= 10 * 60_000 ? 1_000 : msUntil <= 60 * 60_000 ? 15_000 : 60_000);
+		}
+		// Wake on the next start of any event, shown or not, so its chime and a
+		// "+N" are on time.
+		for (const inst of this.#instances.values()) {
+			for (const e of shapeEvents(this.#opts.store.getState().events, { ...inst.cfg, showRunning: true }, now)) {
+				const until = e.start * 1000 - now;
+				if (until > 0) {
+					delay = Math.min(delay, until + 50);
+					break;
+				}
+			}
 		}
 		this.#tick = setTimeout(() => this.render(), delay);
 		this.#tick.unref?.();

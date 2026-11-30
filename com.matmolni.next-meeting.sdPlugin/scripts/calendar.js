@@ -57,6 +57,38 @@ function harvestUrls(blob) {
 	return out;
 }
 
+// Your answer to an invitation, from EKParticipantStatus: "accepted",
+// "declined", "tentative" (maybe), "pending" (not answered yet), or "none"
+// when the event is not an invitation to you: your own event, one you
+// organise, or one on a calendar where no attendee is you. Stops at the
+// first attendee that is you, so large meetings stay cheap.
+function rsvpOf(e) {
+	try {
+		if (e.hasAttendees !== true) return "none";
+		var org = e.organizer;
+		if (org && !org.isNil() && org.isCurrentUser === true) return "accepted";
+		var att = e.attendees;
+		if (!att || att.isNil()) return "none";
+		var n = Number(att.count);
+		for (var i = 0; i < n; i++) {
+			var p = att.objectAtIndex(i);
+			if (p.isCurrentUser !== true) continue;
+			switch (Number(p.participantStatus)) {
+				case 1: return "pending";
+				case 2: return "accepted";
+				case 3: return "declined";
+				case 4: return "tentative";
+				case 6: return "accepted"; // completed
+				case 7: return "accepted"; // in process
+				default: return "none"; // 0 unknown, 5 delegated
+			}
+		}
+		return "none";
+	} catch (err) {
+		return "none";
+	}
+}
+
 function main() {
 	var mode = env("CALX_MODE", "query");
 	var status = Number($.EKEventStore.authorizationStatusForEntityType(0));
@@ -177,6 +209,7 @@ function main() {
 				calName: str(e.calendar.title),
 				location: loc.slice(0, 200),
 				urls: harvestUrls(evUrl + " \n " + loc + " \n " + notes),
+				rsvp: rsvpOf(e),
 			});
 		}
 		return out;

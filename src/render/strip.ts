@@ -1,5 +1,5 @@
 import type { FeedbackPayload } from "@elgato/streamdeck";
-import type { CalendarState, MergedEvent } from "../calendar/store.js";
+import { type CalendarState, isUnsure, type MergedEvent } from "../calendar/store.js";
 import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
 
 export { formatCountdown, urgencyFill } from "./timing.js";
@@ -178,9 +178,11 @@ function message(ctx: string, title: string, opts: Partial<Feedback> = {}): Feed
 	};
 }
 
+/** The small line above the title: calendar name, how many copies merged, and "Maybe" for an unanswered invite. */
 function titleFor(ev: MergedEvent): string {
 	const prefix = ev.mergedCount > 1 ? `×${ev.mergedCount} ` : "";
-	return `${prefix}${ev.calName}`.slice(0, 24);
+	const unsure = isUnsure(ev) ? "Maybe · " : "";
+	return `${unsure}${prefix}${ev.calName}`.slice(0, 24);
 }
 
 /**

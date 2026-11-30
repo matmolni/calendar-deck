@@ -80,6 +80,7 @@ const key = (column: number, row = 0, deviceId = "deck"): FakeKey => {
 };
 
 let store: FakeStore;
+let played: string[];
 let opened: string[];
 let calendarOpened: number;
 let privacy: string[];
@@ -89,12 +90,13 @@ beforeEach(() => {
 	mock.timers.enable({ apis: ["setTimeout", "Date"], now: NOW });
 	store = new FakeStore();
 	opened = [];
+	played = [];
 	calendarOpened = 0;
 	privacy = [];
 	const system: System = {
 		open: (t) => privacy.push(t),
 		openCalendar: () => calendarOpened++,
-		play: () => {},
+		play: (name) => played.push(name),
 	};
 	keys = new KeyController({
 		store,
@@ -266,4 +268,56 @@ test("changing a row's calendars changes every key in it, so the row stays one r
 	assert.equal(saved.has("home"), false, "a key in another row is left alone");
 	assert.equal(keys.rowSize("k1"), 3, "still one row");
 	assert.match(k2.last(), />Design Crit</, "and it still counts off in order");
+});
+
+/** A, running since 10 minutes ago, and B and C starting while it runs. */
+function overlapping(): MergedEvent[] {
+	const a = ev("a", -10, "Ops Daily", [TEAMS]);
+	return [{ ...a, end: a.start + 3600 }, ev("b", 5, "Vendor Call"), ev("c", 5, "Interview")];
+}
+
+test("a single key keeps the running meeting, and says +N once others start alongside it", () => {
+	store.state = { ...store.state, events: overlapping() };
+	const k = key(0);
+	keys.add("k", k, configured);
+	assert.match(k.last(), />Ops Daily</);
+	assert.doesNotMatch(k.last(), />\+\d</, "nothing else is running yet");
+
+	mock.timers.tick(5 * 60_000);
+	keys.render();
+	assert.match(k.last(), />Ops Daily</, "the key does not switch on its own");
+	assert.match(k.last(), />\+2</);
+});
+
+test("in a row, only the last key shows +N, and only for meetings no key has room for", () => {
+	store.state = { ...store.state, events: overlapping() };
+	mock.timers.tick(5 * 60_000);
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	assert.doesNotMatch(k1.last(), />\+\d</);
+	assert.match(k2.last(), />\+1</);
+	const k3 = key(2);
+	keys.add("k3", k3, configured);
+	assert.doesNotMatch(k2.last(), />\+\d</, "with a third key every meeting has one");
+	assert.doesNotMatch(k3.last(), />\+\d</);
+});
+
+test("every start chimes, including one the key does not show, and starts together chime once", () => {
+	store.state = { ...store.state, events: overlapping() };
+	keys.add("k", key(0), { ...configured, sound: true, soundName: "Glass" });
+	assert.deepEqual(played, [], "the running meeting started before the plugin");
+	mock.timers.tick(5 * 60_000 + 1_000);
+	keys.render();
+	assert.deepEqual(played, ["Glass"], "B and C start together: one chime");
+	keys.render();
+	assert.deepEqual(played, ["Glass"], "and only once");
+});
+
+test("with running meetings hidden, a start still chimes", () => {
+	store.state = { ...store.state, events: [ev("a", 1, "Standup")] };
+	keys.add("k", key(0), { ...configured, sound: true, showRunning: false });
+	mock.timers.tick(61_000);
+	keys.render();
+	assert.deepEqual(played, ["Ping"]);
 });

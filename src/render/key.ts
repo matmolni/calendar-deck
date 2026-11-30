@@ -1,4 +1,4 @@
-import type { MergedEvent } from "../calendar/store.js";
+import { isUnsure, type MergedEvent } from "../calendar/store.js";
 import { dataUrl, esc, inkOn, KEY } from "../lib/svg.js";
 import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
 
@@ -58,6 +58,11 @@ export type KeyEventView = {
 	stale: boolean;
 	/** A hold would open a meeting link (not just Calendar.app). */
 	hasLink: boolean;
+	/**
+	 * Meetings running now that no key in the row has room for; drawn as "+N"
+	 * on the row's last key.
+	 */
+	more?: number;
 };
 
 export type KeyMessageKind =
@@ -88,7 +93,7 @@ function width(value: string, size: number, em = 0.58): number {
  * spaces, the last line cut with an ellipsis. 17 units keeps it readable at
  * 72 px while leaving the big figure the most room.
  */
-export function titleLines(title: string, maxChars = 12): string[] {
+export function titleLines(title: string, maxChars = 12, maxLines = 2): string[] {
 	const words = title.trim().split(/\s+/).filter(Boolean);
 	const lines: string[] = [];
 	let line = "";
@@ -100,12 +105,12 @@ export function titleLines(title: string, maxChars = 12): string[] {
 		}
 		if (line) lines.push(line);
 		line = word;
-		if (lines.length === 2) break;
+		if (lines.length === maxLines) break;
 	}
-	if (line && lines.length < 2) lines.push(line);
+	if (line && lines.length < maxLines) lines.push(line);
 	const used = lines.join(" ").split(" ").length;
 	const cut = (l: string): string => ([...l].length > maxChars ? `${[...l].slice(0, maxChars - 1).join("")}…` : l);
-	const out = lines.slice(0, 2).map(cut);
+	const out = lines.slice(0, maxLines).map(cut);
 	if (used < words.length && out.length > 0) {
 		const last = out[out.length - 1]!;
 		out[out.length - 1] = last.endsWith("…") ? last : `${[...last].slice(0, maxChars - 1).join("")}…`;
@@ -113,8 +118,13 @@ export function titleLines(title: string, maxChars = 12): string[] {
 	return out.length > 0 ? out : ["(no title)"];
 }
 
-function ring(color: string | null, fill: number, track = TRACK): string {
-	const base = `<path d="${RING}" fill="none" stroke="${track}" stroke-width="6"/>`;
+/**
+ * Translucency is always stroke-opacity, never an 8-digit hex colour: Qt,
+ * which draws keys in Stream Deck, reads #RRGGBBAA as #AARRGGBB.
+ */
+function ring(color: string | null, fill: number, track = TRACK, trackOpacity = 1): string {
+	const fade = trackOpacity < 1 ? ` stroke-opacity="${trackOpacity}"` : "";
+	const base = `<path d="${RING}" fill="none" stroke="${track}" stroke-width="6"${fade}/>`;
 	if (!color || fill <= 0) return base;
 	// Whole percent: finer steps would change the image, and send it, on every tick.
 	const dash = (Math.max(2, Math.min(100, Math.round(fill))) / 100) * RING_LENGTH;
@@ -128,17 +138,42 @@ function pill(label: string, bg: string): string {
 	return `<rect x="${x}" y="15" width="${w}" height="25" rx="12.5" fill="${bg}"/>${text(x + w / 2, 33, label, 16, inkOn(bg), 800)}`;
 }
 
+/**
+ * Faint diagonal pinstripes over the whole key, like hazard tape: an
+ * invitation you said maybe to or have not answered yet. Plain lines rather
+ * than a <pattern>, which Qt's SVG renderer does not support; lines running
+ * off the canvas are simply cut by it.
+ */
+function stripes(color: string, opacity: number): string {
+	let d = "";
+	for (let x = -KEY + 9; x < KEY; x += 18) d += `M${x} ${KEY}L${x + KEY} 0`;
+	return `<path d="${d}" fill="none" stroke="${color}" stroke-width="6" stroke-opacity="${opacity}"/>`;
+}
+
+/**
+ * "+2" in a pill sitting on the bottom of the ring: meetings running now
+ * that the row has no key for. The title above it gets one line.
+ */
+function moreBadge(n: number, fill: string, edge: string): string {
+	const label = `+${n}`;
+	const w = 22 + [...label].length * 11;
+	return (
+		`<rect x="${72 - w / 2}" y="114" width="${w}" height="26" rx="13" fill="${fill}" stroke="${edge}" stroke-width="3"/>` +
+		text(72, 133, label, 18, inkOn(fill), 800)
+	);
+}
+
 /** A small camera, top right: this event has a meeting link. */
 function camera(color: string): string {
 	return `<g transform="translate(104 18)"><rect x="0" y="2" width="14" height="13" rx="3" fill="${color}"/><path d="M15 6.5 L22 2.5 V14.5 L15 10.5 Z" fill="${color}"/></g>`;
 }
 
 /** The big figure, optionally followed by a smaller unit ("25" "min"). */
-function figure(value: string, color: string, suffix = "", suffixColor = DIM): string {
+function figure(value: string, color: string, suffix = "", suffixColor = DIM, lift = 0): string {
 	const suffixW = suffix ? width(suffix, 18, 0.55) + 4 : 0;
 	const size = Math.max(22, Math.min(44, Math.floor((INNER - suffixW) / ([...value].length * 0.58))));
 	const tail = suffix ? `<tspan font-size="18" font-weight="600" fill="${suffixColor}" dx="4">${esc(suffix)}</tspan>` : "";
-	return `<text x="72" y="${size >= 36 ? 86 : 82}" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${tail}</text>`;
+	return `<text x="72" y="${(size >= 36 ? 86 : 82) - lift}" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${tail}</text>`;
 }
 
 function bottom(lines: string[], color: string, size = 17): string {
@@ -180,17 +215,25 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const dayOffset = Math.round((ev.dayStart - view.todayStart) / 86_400);
 	const band = urgency(msUntil, running);
 	const fill = urgencyFill(msUntil, running, startMs, endMs, now);
-	const title = titleLines(ev.title);
+	const more = view.more ?? 0;
+	const title = titleLines(ev.title, 12, more > 0 ? 1 : 2);
+	const unsure = isUnsure(ev);
+	/** The title, or one line of it above the "+N" badge. */
+	const foot = (color: string, badge: string, edge: string): string =>
+		more > 0 ? text(72, 104, title[0]!, 17, color, 600) + moreBadge(more, badge, edge) : bottom(title, color);
+	/** With a badge the figure moves up, so the title fits between them. */
+	const lift = more > 0 ? 8 : 0;
 
 	if (stale) {
 		// The last good read, kept while the calendar can't be read: all grey,
 		// with the word on the key so the grey is never mistaken for "calm".
 		const countdown = running ? leftLabel(endMs - now) : formatCountdown(msUntil, false, dayOffset);
 		return (
+			(unsure ? stripes(DIM, 0.12) : "") +
 			ring(null, 0) +
 			text(21, 33, "STALE", 16, AMBER, 800, "start") +
-			figure(countdown, DIM) +
-			bottom(title, DIM) +
+			figure(countdown, DIM, "", DIM, lift) +
+			foot(DIM, DIM, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
@@ -200,23 +243,25 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 		const ink = inkOn(RED);
 		return (
 			`<rect width="${KEY}" height="${KEY}" fill="${RED}"/>` +
-			ring(ink, fill, `${ink}33`) +
+			(unsure ? stripes(ink, 0.14) : "") +
+			ring(ink, fill, ink, 0.2) +
 			// 16 beside the pill, so the two never touch.
 			text(21, 33, clockLabel(ev.start, view.tz, false), view.hasLink ? 16 : 18, ink, 700, "start") +
 			(view.hasLink ? pill("JOIN", ink) : "") +
-			figure(formatCountdown(msUntil, false, dayOffset), ink) +
-			bottom(title, ink) +
+			figure(formatCountdown(msUntil, false, dayOffset), ink, "", DIM, lift) +
+			foot(ink, ink, RED) +
 			(flash ? flashBand(flash, RED) : "")
 		);
 	}
 
 	if (running) {
 		return (
+			(unsure ? stripes(AMBER, 0.14) : "") +
 			ring(BAND.running, fill) +
 			text(21, 33, "NOW", 18, GREEN, 800, "start") +
 			(view.hasLink ? pill("JOIN", GREEN) : "") +
-			figure(leftLabel(endMs - now), GREEN, "left") +
-			bottom(title, SUB) +
+			figure(leftLabel(endMs - now), GREEN, "left", DIM, lift) +
+			foot(SUB, GREEN, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
@@ -227,14 +272,15 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const when = dayOffset >= 1 ? clockLabel(ev.start, view.tz, true) : clockLabel(ev.start, view.tz, false);
 	const countdown = formatCountdown(msUntil, false, dayOffset);
 	const minutes = /^(\d+) min$/.exec(countdown);
-	const big = minutes ? figure(minutes[1]!, color, "min") : figure(countdown, color);
+	const big = minutes ? figure(minutes[1]!, color, "min", DIM, lift) : figure(countdown, color, "", DIM, lift);
 	const topSize = [...when].length > 5 ? 16 : 18;
 	return (
+		(unsure ? stripes(AMBER, 0.14) : "") +
 		ring(BAND[band], fill) +
 		text(21, 33, when, topSize, DIM, 700, "start") +
 		(view.hasLink ? camera(band === "calm" ? DIM : color) : "") +
 		big +
-		bottom(title, SUB) +
+		foot(SUB, BAND[band], BG) +
 		(flash ? flashBand(flash, BG) : "")
 	);
 }
