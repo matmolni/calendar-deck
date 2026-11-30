@@ -204,6 +204,19 @@ try {
 		board("05-running", "fixture=running");
 	});
 
+	await phase("the calendar picker can set a whole row", async () => {
+		host.propertyInspectorDidAppear("k2");
+		await host.waitFor(() => host.messagesFromPlugin("sendToPropertyInspector").length > 0, 3000, "calendars for the inspector");
+		const sent = host.messagesFromPlugin("sendToPropertyInspector").at(-1)?.msg.payload;
+		check("the inspector learns the key is in a row of 3", sent?.rowSize === 3, JSON.stringify(sent));
+
+		host.sendToPlugin("k2", { event: "applyToRow", calendarIds: ["work", "team"] });
+		await host.waitFor(() => host.settings.get("k3")?.calendarIds?.length === 2, 3000, "row settings saved");
+		const ids = (c) => JSON.stringify(host.settings.get(c)?.calendarIds);
+		check("every key in the row gets the calendars", ["k1", "k2", "k3"].every((c) => ids(c) === '["work","team"]'), ["k1", "k2", "k3"].map(ids).join(" "));
+		check("a key in another row keeps its own", ids("solo") === "[]", ids("solo"));
+	});
+
 	const pings = [];
 	for (let i = 0; i < 3; i++) pings.push(await host.ping());
 	check("plugin stays responsive", Math.max(...pings) < 200, `${pings.map((p) => p.toFixed(1)).join(", ")} ms`);

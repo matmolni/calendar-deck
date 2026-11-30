@@ -87,6 +87,12 @@ System Settings → Privacy & Security → Calendars.
 
 ## Calendars
 
+Calendars are chosen in their own window: **Choose…** in the key's or dial's
+settings opens it, with a search box, accounts that fold away, and all/none per
+account, since a work account with shared calendars easily lists dozens. For a
+key in a row, **Use for all N keys in this row** (on by default) gives the
+whole row the same calendars, so it stays one row instead of splitting.
+
 An empty selection means *all* calendars. Where colleagues' calendars are shared
 with you, that is useless: a recurring team meeting appears once per attendee, so
 the "next eight events" can be eight copies of the same meeting, and other
@@ -111,6 +117,7 @@ npm run build                       # rollup → bin/plugin.js
 npm test                            # unit tests for the pure modules and the key controller
 npm run typecheck
 npm run e2e                         # the real bundle against a fake Stream Deck host
+npm run e2e:ui                      # the calendar picker window in headless Chrome
 npm run icons                       # redraw the key's default image from the renderer
 npm run preview                     # print what the dial would show, right now
 npm run validate                    # manifest and layout checks

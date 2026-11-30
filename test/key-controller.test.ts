@@ -240,3 +240,30 @@ test("keys on another device count from the start again", () => {
 	keys.add("b", b, configured);
 	assert.match(b.last(), />Standup</);
 });
+
+test("changing a row's calendars changes every key in it, so the row stays one row", () => {
+	const saved = new Map<string, JsonObject>();
+	const tracked = (column: number, id: string): FakeKey => {
+		const k = key(column);
+		k.setSettings = async (s: JsonObject) => {
+			saved.set(id, s);
+		};
+		return k;
+	};
+	const [k1, k2, k3] = [tracked(0, "k1"), tracked(1, "k2"), tracked(2, "k3")];
+	const elsewhere = tracked(0, "home");
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	keys.add("k3", k3, configured);
+	keys.add("home", { ...elsewhere, coordinates: { column: 0, row: 2 } }, { configured: true, calendarIds: ["home"] });
+	assert.equal(keys.rowSize("k2"), 3);
+	assert.equal(keys.rowSize("home"), 1);
+
+	keys.applyCalendarsToRow("k2", ["work", "team"]);
+	for (const id of ["k1", "k2", "k3"]) {
+		assert.deepEqual(saved.get(id)?.calendarIds, ["work", "team"], id);
+	}
+	assert.equal(saved.has("home"), false, "a key in another row is left alone");
+	assert.equal(keys.rowSize("k1"), 3, "still one row");
+	assert.match(k2.last(), />Design Crit</, "and it still counts off in order");
+});

@@ -1,0 +1,371 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<title>Next Meeting · Calendars</title>
+		<style>
+			:root {
+				color-scheme: dark;
+				--bg: #1e1e1e;
+				--surface: #262626;
+				--fg: #e2e2e2;
+				--muted: #9a9a9a;
+				--accent: #4a90d9;
+				--line: #3a3a3a;
+			}
+			* { box-sizing: border-box; }
+			html, body { height: 100%; }
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--fg);
+				font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+				font-size: 13px;
+				display: flex;
+				flex-direction: column;
+			}
+			header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+			.title { display: flex; align-items: baseline; gap: 10px; }
+			h1 { font-size: 15px; font-weight: 600; margin: 0; flex: 1; }
+			.count { color: var(--muted); font-variant-numeric: tabular-nums; }
+			.tools { display: flex; gap: 10px; align-items: center; }
+			input[type="search"] {
+				flex: 1;
+				background: #2d2d2d;
+				border: 1px solid var(--line);
+				border-radius: 5px;
+				color: var(--fg);
+				padding: 6px 9px;
+				font-size: 13px;
+			}
+			input[type="search"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+			.tools label { color: var(--muted); display: flex; gap: 5px; align-items: center; white-space: nowrap; }
+			main { flex: 1; overflow-y: auto; padding: 8px 16px 12px; }
+			.source { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; overflow: hidden; }
+			.source > header {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				padding: 7px 10px;
+				background: var(--surface);
+				border: 0;
+				cursor: pointer;
+				user-select: none;
+			}
+			.chev { width: 10px; color: var(--muted); transition: transform 0.12s; }
+			.source.open .chev { transform: rotate(90deg); }
+			.source .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.source .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+			.cals { display: none; padding: 4px 10px 8px 28px; }
+			.source.open .cals { display: block; }
+			.cal { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+			.cal label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+			.cal .ro { color: var(--muted); font-size: 11px; }
+			mark { background: #4a90d955; color: inherit; border-radius: 2px; }
+			button {
+				background: #3d3d3d;
+				border: 1px solid var(--line);
+				border-radius: 4px;
+				color: var(--fg);
+				padding: 3px 9px;
+				font-size: 12px;
+				cursor: pointer;
+			}
+			button:hover { background: #4a4a4a; }
+			button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 5px 16px; }
+			button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+			.empty { color: var(--muted); padding: 24px 0; text-align: center; }
+			footer {
+				border-top: 1px solid var(--line);
+				padding: 10px 16px 14px;
+				display: flex;
+				align-items: center;
+				gap: 12px;
+			}
+			footer label { flex: 1; display: flex; gap: 6px; align-items: center; color: var(--fg); }
+			footer .spacer { flex: 1; }
+			.notice {
+				margin: 10px 16px 0;
+				background: #3a2f1c;
+				border: 1px solid #6b5520;
+				border-radius: 5px;
+				padding: 8px 10px;
+			}
+			.notice p { margin: 0 0 6px; }
+			[hidden] { display: none !important; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="title">
+				<h1 id="heading">Calendars for this key</h1>
+				<span class="count" id="count"></span>
+			</div>
+			<div class="tools">
+				<input type="search" id="search" placeholder="Search calendars and accounts" autofocus />
+				<label><input type="checkbox" id="selectedOnly" /> Selected only</label>
+			</div>
+		</header>
+
+		<div class="notice" id="gone" hidden>
+			<p>The key’s settings panel was closed, so changes here can’t be saved.</p>
+			<button id="closeGone">Close this window</button>
+		</div>
+		<div class="notice" id="consent" hidden>
+			<p id="consentText">Stream Deck needs access to your calendars.</p>
+			<button class="primary" id="grant">Grant calendar access</button>
+			<button id="privacy" hidden>Open Privacy settings</button>
+		</div>
+
+		<main id="list"><p class="empty">Loading calendars…</p></main>
+
+		<footer>
+			<label id="rowOption" hidden><input type="checkbox" id="applyRow" checked /> <span id="rowText"></span></label>
+			<span class="spacer" id="rowSpacer"></span>
+			<button class="primary" id="done">Done</button>
+		</footer>
+
+		<script>
+			/**
+			 * The calendar picker. It has no connection of its own: the inspector
+			 * that opened it (window.opener; window.parent when embedded for tests)
+			 * exposes window.nextMeeting, which reads and saves this key's settings.
+			 */
+			const $ = (id) => document.getElementById(id);
+			const hostWindow = window.opener ?? (window.parent !== window ? window.parent : null);
+			/** Above this many calendars, accounts with nothing selected start folded. */
+			const FOLD_ABOVE = 15;
+
+			/** Accounts the person opened or closed; otherwise the default decides. */
+			const folded = new Map();
+			let state = null;
+			let unsubscribe = () => {};
+
+			function host() {
+				try {
+					if (!hostWindow || hostWindow.closed) return null;
+					return hostWindow.nextMeeting ?? null;
+				} catch {
+					return null; // the inspector navigated away
+				}
+			}
+
+			function lost() {
+				$("gone").hidden = false;
+				for (const el of document.querySelectorAll("input, #list button")) el.disabled = true;
+			}
+
+			function read() {
+				const h = host();
+				if (!h) {
+					lost();
+					return;
+				}
+				state = h.snapshot();
+				render();
+			}
+
+			function save(ids) {
+				const h = host();
+				if (!h) {
+					lost();
+					return;
+				}
+				state.calendarIds = [...ids];
+				h.setCalendarIds(state.calendarIds, { row: $("applyRow").checked });
+				renderCount();
+			}
+
+			function selected() {
+				return new Set(state.calendarIds);
+			}
+
+			function renderCount() {
+				const total = state.calendars.length;
+				const chosen = state.calendars.filter((c) => state.calendarIds.includes(c.id)).length;
+				$("count").textContent = total === 0 ? "" : chosen === 0 ? `all ${total} (none ticked)` : `${chosen} of ${total} selected`;
+				for (const block of document.querySelectorAll(".source")) {
+					const ids = JSON.parse(block.dataset.ids);
+					const on = ids.filter((id) => state.calendarIds.includes(id)).length;
+					block.querySelector(".n").textContent = `${on}/${ids.length}`;
+				}
+			}
+
+			/** The name with the search term highlighted, built from text nodes only. */
+			function highlighted(name, term) {
+				const span = document.createElement("span");
+				const i = term ? name.toLowerCase().indexOf(term) : -1;
+				if (i < 0) {
+					span.textContent = name;
+					return span;
+				}
+				const mark = document.createElement("mark");
+				mark.textContent = name.slice(i, i + term.length);
+				span.append(name.slice(0, i), mark, name.slice(i + term.length));
+				return span;
+			}
+
+			function render() {
+				const list = $("list");
+				const isKey = state.controller === "Keypad";
+				$("heading").textContent = isKey ? "Calendars for this key" : "Calendars for this dial";
+
+				const needsConsent = state.authKind === "needs-consent";
+				const denied = state.authKind === "denied";
+				$("consent").hidden = !(needsConsent || denied);
+				$("grant").hidden = !needsConsent;
+				$("privacy").hidden = !denied;
+				if (denied) $("consentText").textContent = "Calendar access is denied for Stream Deck. Enable it under Privacy & Security → Calendars.";
+
+				const showRow = isKey && state.rowSize > 1;
+				$("rowOption").hidden = !showRow;
+				$("rowSpacer").hidden = showRow;
+				$("rowText").textContent = `Use for all ${state.rowSize} keys in this row`;
+
+				if (!state.listLoaded) {
+					list.innerHTML = '<p class="empty">Loading calendars…</p>';
+					renderCount();
+					return;
+				}
+				if (state.calendars.length === 0) {
+					list.innerHTML = '<p class="empty">No calendars available.</p>';
+					renderCount();
+					return;
+				}
+
+				const term = $("search").value.trim().toLowerCase();
+				const onlySelected = $("selectedOnly").checked;
+				const chosen = selected();
+				const bySource = new Map();
+				for (const cal of state.calendars) {
+					if (!bySource.has(cal.source)) bySource.set(cal.source, []);
+					bySource.get(cal.source).push(cal);
+				}
+
+				const scroll = list.scrollTop;
+				list.innerHTML = "";
+				let shown = 0;
+				for (const [source, cals] of bySource) {
+					const sourceHit = term && source.toLowerCase().includes(term);
+					const visible = cals.filter(
+						(c) => (!term || sourceHit || c.name.toLowerCase().includes(term)) && (!onlySelected || chosen.has(c.id)),
+					);
+					if (visible.length === 0) continue;
+					shown += visible.length;
+
+					const block = document.createElement("section");
+					block.className = "source";
+					block.dataset.ids = JSON.stringify(cals.map((c) => c.id));
+					const anySelected = cals.some((c) => chosen.has(c.id));
+					const open = term || onlySelected ? true : folded.has(source) ? !folded.get(source) : anySelected || state.calendars.length <= FOLD_ABOVE;
+					block.classList.toggle("open", open);
+
+					const head = document.createElement("header");
+					head.tabIndex = 0;
+					head.setAttribute("role", "button");
+					head.setAttribute("aria-expanded", String(open));
+					const chev = document.createElement("span");
+					chev.className = "chev";
+					chev.textContent = "▸";
+					const name = document.createElement("span");
+					name.className = "name";
+					name.append(highlighted(source, term));
+					name.title = source;
+					const n = document.createElement("span");
+					n.className = "n";
+					const all = document.createElement("button");
+					all.textContent = "All";
+					all.title = `Select every calendar in ${source}`;
+					all.onclick = (e) => {
+						e.stopPropagation();
+						const ids = selected();
+						for (const c of cals) ids.add(c.id);
+						save(ids);
+						render();
+					};
+					const none = document.createElement("button");
+					none.textContent = "None";
+					none.title = `Clear every calendar in ${source}`;
+					none.onclick = (e) => {
+						e.stopPropagation();
+						const ids = selected();
+						for (const c of cals) ids.delete(c.id);
+						save(ids);
+						render();
+					};
+					const toggle = () => {
+						folded.set(source, block.classList.contains("open"));
+						render();
+					};
+					head.onclick = toggle;
+					head.onkeydown = (e) => {
+						if (e.target === head && (e.key === "Enter" || e.key === " ")) {
+							e.preventDefault();
+							toggle();
+						}
+					};
+					head.append(chev, name, n, all, none);
+
+					const body = document.createElement("div");
+					body.className = "cals";
+					for (const cal of visible) {
+						const row = document.createElement("div");
+						row.className = "cal";
+						const box = document.createElement("input");
+						box.type = "checkbox";
+						box.id = `cal-${cal.id}`;
+						box.checked = chosen.has(cal.id);
+						box.onchange = () => {
+							const ids = selected();
+							if (box.checked) ids.add(cal.id);
+							else ids.delete(cal.id);
+							save(ids);
+						};
+						const label = document.createElement("label");
+						label.htmlFor = box.id;
+						label.title = cal.name;
+						label.append(highlighted(cal.name, term));
+						row.append(box, label);
+						if (!cal.writable) {
+							const ro = document.createElement("span");
+							ro.className = "ro";
+							ro.textContent = "shared";
+							row.append(ro);
+						}
+						body.append(row);
+					}
+					block.append(head, body);
+					list.append(block);
+				}
+				if (shown === 0) {
+					const p = document.createElement("p");
+					p.className = "empty";
+					p.textContent = term ? `No calendar matches “${$("search").value.trim()}”.` : "No calendars selected yet.";
+					list.append(p);
+				}
+				list.scrollTop = scroll;
+				renderCount();
+			}
+
+			$("search").oninput = () => render();
+			$("selectedOnly").onchange = () => render();
+			$("done").onclick = () => window.close();
+			$("closeGone").onclick = () => window.close();
+			$("grant").onclick = () => host()?.requestAccess();
+			$("privacy").onclick = () => host()?.openPrivacy();
+			document.addEventListener("keydown", (e) => {
+				if (e.key === "Escape" && document.activeElement !== $("search")) window.close();
+			});
+
+			const h = host();
+			if (h) {
+				unsubscribe = h.subscribe(() => read());
+				window.addEventListener("pagehide", () => unsubscribe());
+				read();
+				h.refresh();
+			} else {
+				lost();
+			}
+		</script>
+	</body>
+</html>

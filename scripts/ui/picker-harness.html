@@ -1,0 +1,97 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Calendar picker harness</title>
+<style>
+	body { margin: 0; background: #111; }
+	iframe { width: 560px; height: 760px; border: 0; display: block; }
+	pre { display: none; }
+</style>
+<!--
+	Plays the property inspector for ui/calendars.html: a fake
+	window.nextMeeting with many calendars, the picker embedded as an iframe
+	(it falls back to window.parent), then a scripted run whose results land in
+	<pre id="results"> for scripts/ui/check-picker.mjs to read.
+-->
+<iframe id="picker"></iframe>
+<pre id="results"></pre>
+<script>
+	const people = ["Anna Kovács", "Bence Tóth", "Csilla Nagy", "Dávid Szabó", "Eszter Horváth", "Ferenc Varga",
+		"Gábor Kiss", "Hanna Molnár", "István Farkas", "Judit Balogh", "Kristóf Papp", "Lilla Takács",
+		"Márton Juhász", "Nóra Lakatos", "Olivér Mészáros", "Petra Oláh", "Richárd Simon", "Sára Fekete"];
+	const calendars = [
+		{ id: "w-cal", name: "Calendar", source: "Exchange", writable: true },
+		{ id: "w-bday", name: "Birthdays", source: "Exchange", writable: false },
+		...people.map((p, i) => ({ id: `w-${i}`, name: `${p} (${p})`, source: "Exchange", writable: false })),
+		{ id: "g-main", name: "Work", source: "Google", writable: true },
+		{ id: "g-team", name: "Team rota", source: "Google", writable: true },
+		...people.slice(0, 12).map((p, i) => ({ id: `g-${i}`, name: p, source: "Google", writable: false })),
+		{ id: "i-home", name: "Home", source: "iCloud", writable: true },
+		{ id: "i-family", name: "Family", source: "iCloud", writable: true },
+		{ id: "h-hu", name: "Hungarian holidays", source: "Other", writable: false },
+	];
+	const calls = [];
+	const listeners = new Set();
+	const state = { calendarIds: ["w-cal", "g-main"], authKind: "ready", listLoaded: true, controller: "Keypad", rowSize: 3 };
+	window.nextMeeting = {
+		snapshot: () => ({ ...state, calendars: calendars.map((c) => ({ ...c })), calendarIds: [...state.calendarIds] }),
+		setCalendarIds(ids, opts) {
+			state.calendarIds = Array.from(ids);
+			calls.push({ ids: [...state.calendarIds], row: Boolean(opts?.row) });
+		},
+		requestAccess() {},
+		openPrivacy() {},
+		refresh() {},
+		subscribe(cb) {
+			listeners.add(cb);
+			return () => listeners.delete(cb);
+		},
+	};
+
+	const frame = document.getElementById("picker");
+	const results = [];
+	const check = (name, ok, detail = "") => results.push({ name, ok: Boolean(ok), detail: String(detail) });
+	frame.onload = () => {
+		const d = frame.contentDocument;
+		const w = frame.contentWindow;
+		const sources = () => [...d.querySelectorAll(".source")];
+		const visibleCals = () => [...d.querySelectorAll(".source.open .cal label")].map((l) => l.textContent);
+		try {
+			check("every account is listed", sources().length === 4, sources().length);
+			const ex = sources().find((s) => s.querySelector(".name").textContent === "Exchange");
+			check("accounts with a selected calendar start open", ex.classList.contains("open"));
+			const icloud = sources().find((s) => s.querySelector(".name").textContent === "iCloud");
+			check("with many calendars, accounts with nothing selected start folded", !icloud.classList.contains("open"));
+			check("the count says how many are selected", /2 of 37 selected/.test(d.getElementById("count").textContent), d.getElementById("count").textContent);
+			check("the row option shows for a key in a row of 3", !d.getElementById("rowOption").hidden && /3 keys/.test(d.getElementById("rowText").textContent));
+
+			const search = d.getElementById("search");
+			search.value = "eszter";
+			search.dispatchEvent(new w.Event("input"));
+			check("search narrows the list across accounts", visibleCals().length === 2 && visibleCals().every((t) => /Eszter/.test(t)), visibleCals().join(" | "));
+			check("search highlights the match", d.querySelectorAll("mark").length >= 2);
+
+			const box = d.querySelector(".source.open .cal input");
+			box.click();
+			check("ticking saves at once, for the whole row by default", calls.at(-1)?.ids.length === 3 && calls.at(-1)?.row === true, JSON.stringify(calls.at(-1)));
+
+			d.getElementById("applyRow").click();
+			box.click();
+			check("unticking the row option saves this key only", calls.at(-1)?.row === false && calls.at(-1)?.ids.length === 2, JSON.stringify(calls.at(-1)));
+
+			search.value = "";
+			search.dispatchEvent(new w.Event("input"));
+			const head = icloud.isConnected ? icloud : sources().find((s) => s.querySelector(".name").textContent === "iCloud");
+			head.querySelector("button").click(); // All
+			check("All selects a whole account", ["i-home", "i-family"].every((id) => calls.at(-1)?.ids.includes(id)), JSON.stringify(calls.at(-1)));
+
+			d.getElementById("selectedOnly").click();
+			check("Selected only shows just the chosen calendars", visibleCals().length === calls.at(-1).ids.length, visibleCals().length);
+			d.getElementById("selectedOnly").click();
+		} catch (err) {
+			check("harness ran", false, err?.stack ?? err);
+		}
+		document.getElementById("results").textContent = JSON.stringify(results);
+		document.title = "done";
+	};
+	frame.src = "../../com.matmolni.next-meeting.sdPlugin/ui/calendars.html";
+</script>

@@ -61,20 +61,26 @@ export class NextMeetingKey extends SingletonAction<JsonObject> {
 		this.keys.keyUp(ev.action.id);
 	}
 
-	override async onPropertyInspectorDidAppear(_ev: PropertyInspectorDidAppearEvent<JsonObject>): Promise<void> {
-		await this.#sendCalendars();
+	override async onPropertyInspectorDidAppear(ev: PropertyInspectorDidAppearEvent<JsonObject>): Promise<void> {
+		await this.#sendCalendars(ev.action.id);
 	}
 
 	override async onSendToPlugin(ev: SendToPluginEvent<JsonValue, JsonObject>): Promise<void> {
-		const payload = ev.payload as { event?: string; soundName?: unknown };
+		const payload = ev.payload as { event?: string; soundName?: unknown; calendarIds?: unknown };
 		switch (payload.event) {
 			case "getCalendars":
-				await this.#sendCalendars();
+				await this.#sendCalendars(ev.action.id);
+				break;
+			case "applyToRow":
+				// Sent by the calendar picker before it saves this key's own settings.
+				if (Array.isArray(payload.calendarIds)) {
+					this.keys.applyCalendarsToRow(ev.action.id, payload.calendarIds as string[]);
+				}
 				break;
 			case "requestAccess": {
 				const status = await this.store.requestAccess();
 				if (status === 3) await this.keys.ensureDefaultSelection(ev.action.id);
-				await this.#sendCalendars();
+				await this.#sendCalendars(ev.action.id);
 				break;
 			}
 			case "openPrivacyPane":
@@ -86,12 +92,13 @@ export class NextMeetingKey extends SingletonAction<JsonObject> {
 		}
 	}
 
-	async #sendCalendars(): Promise<void> {
+	async #sendCalendars(id: string): Promise<void> {
 		const calendars = await this.store.listCalendars();
 		await streamDeck.ui.sendToPropertyInspector({
 			event: "calendars",
 			calendars,
 			authKind: this.store.getState().kind,
+			rowSize: this.keys.rowSize(id),
 		});
 	}
 }

@@ -227,6 +227,38 @@ export class KeyController {
 		this.render();
 	}
 
+	/** The keys in this key's row: same device, same calendars and filters. */
+	#rowOf(id: string): string[] {
+		const inst = this.#instances.get(id);
+		if (!inst) return [];
+		const group = groupKey(inst.cfg);
+		return [...this.#instances]
+			.filter(([, other]) => other.handle.deviceId === inst.handle.deviceId && groupKey(other.cfg) === group)
+			.map(([key]) => key);
+	}
+
+	/** How many keys share this key's row, for the calendar picker's "apply to the row". */
+	rowSize(id: string): number {
+		return this.#rowOf(id).length;
+	}
+
+	/**
+	 * Gives every key in this key's row the same calendars. A row is defined by
+	 * its keys seeing the same events, so changing one key alone would split it
+	 * off and its neighbours would show the same events again. Each key's
+	 * settings are saved with it, as if edited in its own inspector.
+	 */
+	applyCalendarsToRow(id: string, calendarIds: string[]): void {
+		const ids = calendarIds.filter((c) => typeof c === "string");
+		for (const key of this.#rowOf(id)) {
+			const inst = this.#instances.get(key)!;
+			inst.cfg = { ...inst.cfg, configured: true, calendarIds: [...ids] };
+			inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings for ${key} failed: ${err}`));
+			this.#opts.store.setSelection(key, inst.cfg.calendarIds);
+		}
+		this.render();
+	}
+
 	/** What each key shows; exposed for the `dump` deep link and tests. */
 	describe(): { id: string; slot: number; view: KeyView }[] {
 		const slots = this.#slots();

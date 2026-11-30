@@ -16,7 +16,8 @@
 		"reload": "npm run build && node scripts/reload.mjs",
 		"e2e": "npm run build && node scripts/e2e/run.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.test.json",
-		"icons": "tsc -p tsconfig.test.json && node .test-build/test/make-icons.js"
+		"icons": "tsc -p tsconfig.test.json && node .test-build/test/make-icons.js",
+		"e2e:ui": "node scripts/ui/check-picker.mjs"
 	},
 	"devDependencies": {
 		"@elgato/cli": "^1.10.2",

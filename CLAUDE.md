@@ -13,6 +13,7 @@ designing keys).
   `e2e-out/`, and at real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o small.png`).
 - `npm run icons` after changing `src/render/key.ts`.
 - `npm run validate` after editing the manifest.
+- `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.nextMeeting` API.
 
 ## Rules
 

@@ -26,7 +26,7 @@
 				margin: 14px 0 6px;
 				font-weight: 600;
 			}
-			h2:first-child { margin-top: 0; }
+			h2:first-of-type { margin-top: 0; }
 			.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 			.row label { flex: 1; }
 			select {
@@ -49,22 +49,9 @@
 				font-size: 12px;
 			}
 			.hint { color: var(--muted); font-size: 11px; margin: 2px 0 0; line-height: 1.4; }
-			.sources { border: 1px solid var(--line); border-radius: 5px; max-height: 260px; overflow-y: auto; }
-			.source { border-bottom: 1px solid var(--line); }
-			.source:last-child { border-bottom: none; }
-			.source > header {
-				display: flex;
-				align-items: center;
-				gap: 6px;
-				padding: 5px 8px;
-				background: #262626;
-				font-weight: 600;
-			}
-			.source > header .name { flex: 1; }
-			.source > header .count { color: var(--muted); font-weight: 400; }
-			.cals { padding: 3px 8px 6px 8px; }
-			.cal { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-			.cal label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+			.calendars { display: flex; align-items: center; gap: 10px; }
+			.calendars .summary { flex: 1; line-height: 1.35; }
+			.calendars .summary b { font-weight: 600; }
 			button {
 				background: #3d3d3d;
 				border: 1px solid var(--line);
@@ -76,6 +63,7 @@
 			}
 			button:hover { background: #4a4a4a; }
 			button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+			button:disabled { opacity: 0.5; cursor: default; }
 			.banner {
 				background: #3a2f1c;
 				border: 1px solid #6b5520;
@@ -95,8 +83,11 @@
 		</div>
 
 		<h2>Calendars</h2>
-		<p class="hint" id="cal-hint">Loading calendars…</p>
-		<div class="sources" id="sources"></div>
+		<div class="calendars">
+			<div class="summary" id="cal-summary">Loading calendars…</div>
+			<button class="primary" id="openPicker" disabled>Choose…</button>
+		</div>
+		<p class="hint" id="cal-sources"></p>
 
 		<h2>Filtering</h2>
 		<div class="row">
@@ -148,6 +139,7 @@
 		<script>
 			let websocket = null;
 			let uuid = null;
+			let controller = "Encoder";
 			let config = {
 				configured: false,
 				calendarIds: [],
@@ -165,17 +157,22 @@
 				"Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink",
 			];
 			let calendars = [];
-			/** Null until the plugin reports the calendar list, so we don't persist an empty selection. */
+			let authKind = "booting";
+			/** Keys sharing this key's row (same device, calendars and filters); 0 for a dial. */
+			let rowSize = 0;
+			/** False until the plugin reports the calendar list, so we don't persist an empty selection. */
 			let listLoaded = false;
-			/** True once this dial's own (or the migrated legacy) settings arrived. */
+			/** True once this action's own (or the migrated legacy) settings arrived. */
 			let adopted = false;
+			/** The calendar picker window, while it is open. */
+			let picker = null;
+
+			const $ = (id) => document.getElementById(id);
 
 			function normalise() {
 				if (!Array.isArray(config.calendarIds)) config.calendarIds = [];
 				if (!Array.isArray(config.extraHosts)) config.extraHosts = [];
 			}
-
-			const $ = (id) => document.getElementById(id);
 
 			function send(event, payload) {
 				if (!websocket || websocket.readyState !== 1) return;
@@ -183,91 +180,103 @@
 			}
 
 			function sendToPlugin(payload) {
-				if (!websocket || websocket.readyState !== 1) return;
-				websocket.send(JSON.stringify({ event: "sendToPlugin", context: uuid, payload }));
+				send("sendToPlugin", payload);
 			}
 
 			function persist() {
 				if (!listLoaded) return;
-				// Per action instance, so two dials can differ.
+				// Per action instance, so two dials or keys can differ.
 				send("setSettings", config);
 			}
 
-			function renderCalendars() {
-				const host = $("sources");
-				host.innerHTML = "";
-				if (calendars.length === 0) {
-					$("cal-hint").textContent = "No calendars available.";
-					return;
-				}
-				$("cal-hint").textContent =
-					"Tick the calendars that count. Untick a whole source to drop everyone else's calendars at once.";
+			// ------------------------------------------------------------ calendar picker
+			//
+			// The calendar list can run to dozens of calendars across accounts, too
+			// long for the inspector, so it lives in its own window (calendars.html).
+			// That window has no connection of its own: it reads and writes through
+			// this page via window.opener.nextMeeting, and is closed with this page.
 
-				const bySource = new Map();
-				for (const cal of calendars) {
-					if (!bySource.has(cal.source)) bySource.set(cal.source, []);
-					bySource.get(cal.source).push(cal);
-				}
+			const listeners = new Set();
 
-				for (const [source, cals] of bySource) {
-					const block = document.createElement("div");
-					block.className = "source";
-
-					const header = document.createElement("header");
-					const name = document.createElement("span");
-					name.className = "name";
-					name.textContent = source;
-					const count = document.createElement("span");
-					count.className = "count";
-					const selected = cals.filter((c) => config.calendarIds.includes(c.id)).length;
-					count.textContent = `${selected}/${cals.length}`;
-					const all = document.createElement("button");
-					all.textContent = "all";
-					all.onclick = () => {
-						for (const c of cals) if (!config.calendarIds.includes(c.id)) config.calendarIds.push(c.id);
-						persist();
-						renderCalendars();
-					};
-					const none = document.createElement("button");
-					none.textContent = "none";
-					none.onclick = () => {
-						const drop = new Set(cals.map((c) => c.id));
-						config.calendarIds = config.calendarIds.filter((id) => !drop.has(id));
-						persist();
-						renderCalendars();
-					};
-					header.append(name, count, all, none);
-
-					const list = document.createElement("div");
-					list.className = "cals";
-					for (const cal of cals) {
-						const row = document.createElement("div");
-						row.className = "cal";
-						const box = document.createElement("input");
-						box.type = "checkbox";
-						box.id = `cal-${cal.id}`;
-						box.checked = config.calendarIds.includes(cal.id);
-						box.onchange = () => {
-							if (box.checked) {
-								if (!config.calendarIds.includes(cal.id)) config.calendarIds.push(cal.id);
-							} else {
-								config.calendarIds = config.calendarIds.filter((id) => id !== cal.id);
-							}
-							persist();
-							count.textContent = `${cals.filter((c) => config.calendarIds.includes(c.id)).length}/${cals.length}`;
-						};
-						const label = document.createElement("label");
-						label.htmlFor = box.id;
-						label.textContent = cal.name;
-						label.title = cal.name;
-						row.append(box, label);
-						list.append(row);
+			function notifyPicker() {
+				for (const cb of [...listeners]) {
+					try {
+						cb();
+					} catch {
+						listeners.delete(cb); // the window went away without unsubscribing
 					}
-
-					block.append(header, list);
-					host.append(block);
 				}
 			}
+
+			window.nextMeeting = {
+				snapshot() {
+					return {
+						calendars: calendars.map((c) => ({ ...c })),
+						calendarIds: [...config.calendarIds],
+						authKind,
+						listLoaded,
+						controller,
+						rowSize,
+					};
+				},
+				/** row: also give the other keys in this key's row the same calendars. */
+				setCalendarIds(ids, { row = false } = {}) {
+					const next = Array.from(ids, String);
+					// Before this key's own save: the plugin finds the row by the old selection.
+					if (row && controller === "Keypad" && rowSize > 1) {
+						sendToPlugin({ event: "applyToRow", calendarIds: next });
+					}
+					config.calendarIds = next;
+					config.configured = true;
+					persist();
+					renderSummary();
+				},
+				requestAccess: () => sendToPlugin({ event: "requestAccess" }),
+				openPrivacy: () => sendToPlugin({ event: "openPrivacyPane" }),
+				refresh: () => sendToPlugin({ event: "getCalendars" }),
+				subscribe(cb) {
+					listeners.add(cb);
+					return () => listeners.delete(cb);
+				},
+			};
+
+			function openPicker() {
+				if (picker && !picker.closed) {
+					picker.focus();
+					return;
+				}
+				picker = window.open("calendars.html", "nextMeetingCalendars", "width=560,height=760");
+			}
+
+			// The picker edits this key's settings, so it goes when this page does.
+			window.addEventListener("pagehide", () => picker?.close());
+			window.addEventListener("beforeunload", () => picker?.close());
+
+			function renderSummary() {
+				const button = $("openPicker");
+				button.disabled = !listLoaded || calendars.length === 0;
+				if (!listLoaded) {
+					$("cal-summary").textContent = "Loading calendars…";
+					$("cal-sources").textContent = "";
+					return;
+				}
+				if (calendars.length === 0) {
+					$("cal-summary").textContent = "No calendars available.";
+					$("cal-sources").textContent = "";
+					return;
+				}
+				const chosen = calendars.filter((c) => config.calendarIds.includes(c.id));
+				const sources = new Set(calendars.map((c) => c.source)).size;
+				$("cal-summary").innerHTML = "";
+				const strong = document.createElement("b");
+				strong.textContent = chosen.length === 0 ? "All calendars" : `${chosen.length} of ${calendars.length}`;
+				$("cal-summary").append(strong, document.createTextNode(` calendars, in ${sources} account${sources === 1 ? "" : "s"}`));
+				const names = chosen.slice(0, 3).map((c) => c.name);
+				$("cal-sources").textContent =
+					chosen.length === 0 ? "" : names.join(", ") + (chosen.length > 3 ? ` and ${chosen.length - 3} more` : "");
+			}
+
+			// ------------------------------------------------------------ the rest
 
 			function applyConfig() {
 				const sel = $("soundName");
@@ -286,6 +295,7 @@
 				$("extraHosts").value = (config.extraHosts ?? []).join(", ");
 			}
 
+			$("openPicker").onclick = openPicker;
 			$("dedupe").onchange = () => {
 				config.dedupe = $("dedupe").checked;
 				persist();
@@ -328,16 +338,18 @@
 			$("grant").onclick = () => sendToPlugin({ event: "requestAccess" });
 			$("privacy").onclick = () => sendToPlugin({ event: "openPrivacyPane" });
 
+			applyConfig();
+
 			function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
 				uuid = inUUID;
 				// Keys and dials share this page; hide what only applies to the other.
-				let controller = "Encoder";
 				try {
 					controller = JSON.parse(inActionInfo).payload?.controller ?? controller;
 				} catch {}
 				const onKey = controller === "Keypad";
 				for (const el of document.querySelectorAll(".dial-only")) el.hidden = onKey;
 				for (const el of document.querySelectorAll(".key-only")) el.hidden = !onKey;
+
 				websocket = new WebSocket(`ws://127.0.0.1:${inPort}`);
 				websocket.onopen = () => {
 					websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));
@@ -357,27 +369,30 @@
 						}
 						normalise();
 						applyConfig();
-						renderCalendars();
+						renderSummary();
+						notifyPicker();
 						return;
 					}
 					if (data.event === "didReceiveGlobalSettings") {
-						// Migration only: never overwrite this dial's own settings.
+						// Migration only: never overwrite this action's own settings.
 						const legacy = data.payload?.settings ?? {};
 						if (!adopted && legacy.configured) {
 							config = { ...config, ...legacy };
 							adopted = true;
 							normalise();
 							applyConfig();
-							renderCalendars();
+							renderSummary();
 							persist();
+							notifyPicker();
 						}
 						return;
 					}
 					if (data.event === "sendToPropertyInspector" && data.payload?.event === "calendars") {
 						calendars = data.payload.calendars ?? [];
-						const kind = data.payload.authKind;
-						const needsConsent = kind === "needs-consent";
-						const denied = kind === "denied";
+						authKind = data.payload.authKind ?? authKind;
+						rowSize = Number(data.payload.rowSize ?? 0);
+						const needsConsent = authKind === "needs-consent";
+						const denied = authKind === "denied";
 						$("consent").hidden = !(needsConsent || denied);
 						$("grant").hidden = !needsConsent;
 						$("privacy").hidden = !denied;
@@ -394,7 +409,8 @@
 						}
 						listLoaded = true;
 						persist();
-						renderCalendars();
+						renderSummary();
+						notifyPicker();
 					}
 				};
 			}
