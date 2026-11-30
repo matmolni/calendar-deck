@@ -4,21 +4,30 @@ Next Meeting: Stream Deck keys and a Stream Deck + dial showing the macOS
 Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
 derpixler's dial plugin; the keys follow the conventions of
 ~/Projects/StreamDeck/streamdeck-plugin-template (read its docs/GUIDE.md before
-designing keys).
+designing keys). README.md is for users: features and install only. Development
+notes belong here.
 
 ## Commands
 
 - `npm test` and `npm run typecheck` after every change.
-- `npm run e2e` before calling a change done; look at the boards in
-  `e2e-out/`, and at real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o small.png`).
+- `npm run e2e` before calling a change done: the built bundle against a fake
+  Stream Deck host (`scripts/e2e/`). Look at the boards in `e2e-out/`, and at
+  real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o small.png`).
 - `npm run icons` after changing `src/render/key.ts`.
-- `npm run validate` after editing the manifest.
+- `npm run validate` after editing the manifest or the dial layout.
 - `npm run e2e:ui` after changing `ui/calendars.html` or the inspector's `window.nextMeeting` API.
+- `npm run preview` prints what the dial would show now.
+- `npm run reload` builds and restarts the plugin, checking a new process
+  started (`streamdeck restart` does nothing on Stream Deck 8). `npm run watch`
+  does that on every change.
 
 ## Rules
 
 - Keys: text ≥ 16 units on the 144 canvas, a word or figure for every
   colour-coded state, saturated state colours, black/white text by `inkOn`.
+- Key SVG is drawn by Qt: no `<pattern>`, `<clipPath>` or `pathLength`
+  (librsvg ignores it too; the ring uses `RING_LENGTH`); translucency only as
+  `stroke-opacity`/`fill-opacity`, never 8-digit hex, which Qt reads as #AARRGGBB.
 - Gestures: a hold (`LONG_PRESS_MS`) joins and fires on key-down; a tap is
   reserved and must stay a no-op until an action is agreed for it.
 - The key controller (`src/keys/controller.ts`) owns key state and drawing;
@@ -28,3 +37,62 @@ designing keys).
   must never read the real calendar, raise the TCC prompt or open apps.
 - Do not run `npm run link`, `reload`, `restart` or `watch` without being
   asked: that changes the live deck.
+
+## How it fits together
+
+- One probe serves every key and dial: the store queries the union of their
+  calendar selections, and each narrows it with `shapeEvents()` (calendars,
+  Free, declined, ended, running, duplicates). Skipping that narrowing shows
+  one dial another's meetings.
+- Rows: keys on one device with the same `groupKey` (calendars, dedupe,
+  hideFree, showRunning) count off events in reading order (`assignSlots`).
+  `ROW_SETTINGS` changes propagate to the row in `updateSettings`; calendars
+  only via the picker's `applyToRow`. A fresh key (`configured: false`) copies
+  the nearest configured key on its device.
+- `+N` on a row's last key counts running events beyond the row's length.
+  `rsvp` comes from the probe (`declined` dropped, `tentative`/`pending` striped).
+- `Announcer` is shared by dial and keys: one chime per event id, only for
+  starts witnessed after plugin start, and one chime per 5 s for simultaneous
+  starts. It looks at events with `showRunning` forced on, since hiding happens
+  at the start. The store's `#armBoundary` wakes on every event's start and end.
+- The TCC prompt is attributed to Stream Deck and can be shown once per app;
+  it is only raised from a hold or dial press, never at startup.
+- Settings were global upstream; the `migrate` deep link copies them onto every
+  visible dial (overwrites).
+
+## Dial layout gotchas
+
+- 200×100 canvas. An item out of bounds, or two items overlapping at the same
+  `zOrder`, blanks the whole layout silently; `npm run validate` checks both.
+  Items keyed `title` or `icon` get overridden by the inspector.
+- A pixmap value must be a file the device can load: an inline SVG is rejected
+  and the whole feedback update fails, freezing every cell. `imgs/signal.png`
+  is referenced from the layout and only `enabled` is toggled at runtime.
+- Send only changed cells (`feedbackDelta`): rewriting all cells per frame
+  flickers. A scroll frame carries `evtitle` alone; a test pins it.
+- `textWidth()` is calibrated to the strip font (18 px, weight 600); a test
+  pins it. Title scroll timing is `DEFAULT_TITLE_TIMING`.
+- The device log explains a misbehaving dial when the plugin log is silent:
+  `grep -iE 'layout|feedback' ~/Library/Logs/ElgatoStreamDeck/StreamDeck.log | tail`
+
+## Debugging on a real deck
+
+Deep links (`open "streamdeck://plugins/message/com.matmolni.next-meeting/<cmd>"`):
+
+- `fixture=<name>`: `sequence`, `imminent`, `starting`, `running`, `overlap`,
+  `invites`, `empty`, `stale`, `denied`, `consent`, `probe-error`. Freezes the
+  probe until `fixture=live`. Sample events use `SAMPLE_CALENDAR`, so they show
+  whatever calendars a key has.
+- `clock=+00:04:30` / `clock=reset`: shift the plugin's clock.
+- `scroll=<step>[,<hold>]`: dial title scroll timing, live.
+- `dump`: logs state, each dial's and key's view, and the first events with rsvp.
+
+Probe directly (needs Calendar access for the terminal; `status` never prompts):
+
+```sh
+P=com.matmolni.next-meeting.sdPlugin/scripts/calendar.js
+CALX_MODE=status osascript -l JavaScript $P
+CALX_MODE=query CALX_DAYS=7 osascript -l JavaScript $P | jq '.events[:5]'
+```
+
+Logs: `com.matmolni.next-meeting.sdPlugin/logs/`.
