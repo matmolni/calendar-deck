@@ -8,6 +8,10 @@ import { svgOf } from "../src/lib/svg.js";
 import type { System } from "../src/system.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
+
+/** A title on a key, whether it fits one line or wraps over several. */
+const titled = (title: string): RegExp =>
+	new RegExp(`>${title.split(" ").join("(?: |</text><text[^>]*>)")}<`);
 const TEAMS = "https://teams.microsoft.com/l/meetup-join/19%3atest%40thread.v2/0";
 
 function ev(id: string, inMin: number, title: string, urls: string[] = []): MergedEvent {
@@ -122,8 +126,8 @@ test("three keys in a row show the next three events, in reading order", () => {
 	keys.add("k1", k1, configured);
 	keys.add("k2", k2, configured);
 	assert.match(k1.last(), />Standup</);
-	assert.match(k2.last(), />Design Crit</);
-	assert.match(k3.last(), />Planning</);
+	assert.match(k2.last(), titled("Design Crit"));
+	assert.match(k3.last(), titled("Planning"));
 });
 
 test("removing the first key moves the others up a place", () => {
@@ -267,7 +271,7 @@ test("changing a row's calendars changes every key in it, so the row stays one r
 	}
 	assert.equal(saved.has("home"), false, "a key in another row is left alone");
 	assert.equal(keys.rowSize("k1"), 3, "still one row");
-	assert.match(k2.last(), />Design Crit</, "and it still counts off in order");
+	assert.match(k2.last(), titled("Design Crit"), "and it still counts off in order");
 });
 
 /** A, running since 10 minutes ago, and B and C starting while it runs. */
@@ -280,12 +284,12 @@ test("a single key keeps the running event, and says +N once others start alongs
 	store.state = { ...store.state, events: overlapping() };
 	const k = key(0);
 	keys.add("k", k, configured);
-	assert.match(k.last(), />Ops Daily</);
+	assert.match(k.last(), titled("Ops Daily"));
 	assert.doesNotMatch(k.last(), />\+\d</, "nothing else is running yet");
 
 	mock.timers.tick(5 * 60_000);
 	keys.render();
-	assert.match(k.last(), />Ops Daily</, "the key does not switch on its own");
+	assert.match(k.last(), titled("Ops Daily"), "the key does not switch on its own");
 	assert.match(k.last(), />\+2</);
 });
 
@@ -333,7 +337,7 @@ test("a key placed next to a row takes the nearest key's settings and continues 
 	assert.equal(saved[0]?.hideFree, false);
 	assert.equal(saved[0]?.soundName, "Glass");
 	assert.deepEqual(keys.placement("k3"), { rowSize: 3, position: 3, pageSize: 3 });
-	assert.match(fresh.last(), />Planning</, "it shows the third event");
+	assert.match(fresh.last(), titled("Planning"), "it shows the third event");
 });
 
 test("a key placed on another device does not copy this one's", () => {

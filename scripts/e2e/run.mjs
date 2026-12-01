@@ -101,7 +101,11 @@ const host = new FakeStreamDeck({
 	devices: [STREAM_DECK_15, STREAM_DECK_PLUS],
 });
 const text = (context) => host.image(context)?.text ?? "";
-const shows = (context, words) => words.every((w) => text(context).includes(`>${w}<`));
+/** Each of `words` on the key; a title may wrap over several lines. */
+const shows = (context, words) =>
+	words.every((w) =>
+		new RegExp(`>${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split(" ").join("(?: |</text><text[^>]*>)")}<`).test(text(context)),
+	);
 const fixture = (name) => host.send({ event: "didReceiveDeepLink", payload: { url: `/fixture=${name}` } });
 const openUrls = () => host.messagesFromPlugin("openUrl");
 
@@ -147,7 +151,7 @@ try {
 		await host.waitFor(() => shows("k1", ["Sprint", "Review"]), 5000, "events");
 		await host.waitFor(() => text("k3").includes("1:1 with"), 3000, "third event");
 		check("first key: the next event", shows("k1", ["Sprint", "Review"]));
-		check("second key: the one after", text("k2").includes(">Design Crit<"));
+		check("second key: the one after", shows("k2", ["Design Crit"]));
 		check("third key: the one after that", text("k3").includes("1:1 with"), text("k3").match(/>[^<>]{3,}</g)?.join(" "));
 		check("the imminent event turns its key red", text("k1").includes('fill="#ff0040"'));
 		check("a key with other filters starts its own row", shows("solo", ["Sprint", "Review"]));
@@ -208,7 +212,7 @@ try {
 		fixture("overlap");
 		await host.waitFor(() => shows("k3", ["Vendor Call"]) && text("k1").includes(">+1<"), 3000, "overlap fixture");
 		const plus = (c) => text(c).match(/>\+(\d+)</)?.[1];
-		check("a row of three shows the first three running events", shows("k3", ["Vendor Call"]) && text("k1").includes(">Interview<"));
+		check("a row of three shows the first three running events", shows("k3", ["Vendor Call"]) && shows("k1", ["Interview"]));
 		check("its last key counts the one it has no room for", plus("k1") === "1", plus("k1"));
 		check("the other keys in the row carry no count", !plus("k2") && !plus("k3"));
 		check("a single key counts every running event it hides", plus("solo") === "3", plus("solo"));

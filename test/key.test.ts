@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MergedEvent } from "../src/calendar/store.js";
-import { type KeyEventView, keySvg, type KeyView, leftLabel, titleLines } from "../src/render/key.js";
+import { fitTitle, type KeyEventView, keySvg, type KeyView, leftLabel } from "../src/render/key.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
 const midnight = (ms: number): number => {
@@ -115,11 +115,31 @@ test("all text is at least 16 units, legible on a 72 px key", () => {
 	}
 });
 
-test("titles wrap at spaces into two lines and are cut after that", () => {
-	assert.deepEqual(titleLines("Sprint Review"), ["Sprint", "Review"]);
-	assert.deepEqual(titleLines("Next event"), ["Next event"]);
-	assert.deepEqual(titleLines("Quarterly planning with the platform team"), ["Quarterly", "planning…"]);
-	assert.deepEqual(titleLines("Supercalifragilistic"), ["Supercalifr…"]);
+test("the title is as large as it fits: one line for short ones, up to three as it shrinks", () => {
+	const short = fitTitle("Lunch");
+	assert.deepEqual(short.lines, ["Lunch"]);
+	assert.equal(short.size, 28);
+	const two = fitTitle("Sprint Review");
+	assert.ok(two.lines.length <= 2 && two.size >= 24, JSON.stringify(two));
+	const long = fitTitle("Weekly sync with the web team");
+	assert.ok(long.lines.length === 3 && long.size >= 18, JSON.stringify(long));
+	assert.equal(long.lines.join(" "), "Weekly sync with the web team", "nothing cut while it fits");
+	assert.ok(fitTitle("Supercalifragilisticexpialidocious").lines.length > 1, "a long word breaks");
+});
+
+test("a title too long for three lines is cut with an ellipsis", () => {
+	const t = fitTitle("Cross-team quarterly business review and roadmap planning offsite with leadership");
+	assert.equal(t.lines.length, 3);
+	assert.ok(t.lines[2]!.endsWith("…"), t.lines.join("|"));
+});
+
+test("the title is the key's largest text and sits above the time left", () => {
+	const svg = keySvg(view(135, {}, { title: "Standup" }));
+	const title = /<text x="72" y="(\d+)"[^>]*font-size="(\d+)"[^>]*>Standup</.exec(svg);
+	const time = /<text x="72" y="(\d+)"[^>]*font-size="(\d+)"[^>]*>2h 15m</.exec(svg);
+	assert.ok(title && time, svg);
+	assert.ok(Number(title[2]) > Number(time[2]), "title larger");
+	assert.ok(Number(title[1]) < Number(time[1]), "title above");
 });
 
 test("time left rounds up, so an event never shows 0m while it runs", () => {
@@ -148,10 +168,11 @@ test("an unanswered or maybe invitation is striped; an accepted one is not", () 
 	assert.doesNotMatch(keySvg(view(30)), striped);
 });
 
-test("the row's last key counts the running events it has no room for", () => {
+test("the row's last key counts the running events it has no room for, in place of the time left", () => {
 	const t = texts(keySvg(view(-5, { more: 2 }, { title: "Quarterly planning review" })));
 	assert.ok(t.includes("+2"), t.join(" | "));
-	assert.ok(t.includes("Quarterly…"), "the title gets one line");
+	assert.ok(!t.includes("25m") && !t.includes("left"), t.join(" | "));
+	assert.ok(t.includes("Quarterly"), "the title stays whole");
 	assert.ok(!texts(keySvg(view(-5))).some((x) => x.startsWith("+")));
 });
 

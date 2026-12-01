@@ -1,12 +1,15 @@
 import { isUnsure, type MergedEvent } from "../calendar/store.js";
 import { dataUrl, esc, inkOn, KEY } from "../lib/svg.js";
+import { textWidth } from "./strip.js";
 import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
 
 /**
  * The Next Event key face, drawn on the 144-unit canvas (72 px on an MK.2).
  *
- * One big figure says how long is left; a ring round the edge fills as the
- * start approaches and, once the event runs, tracks how much of it has gone.
+ * The title, as large as it fits, fills the middle; the time left sits below
+ * it in the band's colour, and the start time (or NOW) above. A ring round the
+ * edge fills as the start approaches and, once the event runs, tracks how much
+ * of it has gone.
  * The colour bands and the urgency curve are the dial strip's, so a key and a
  * dial read as one plugin. Text is 16 units and up, every colour-coded state
  * carries a word or a figure, and state colours are saturated: pastels wash
@@ -44,7 +47,7 @@ const RING = "M72 5 H118 A21 21 0 0 1 139 26 V118 A21 21 0 0 1 118 139 H26 A21 2
  */
 export const RING_LENGTH = 4 * 92 + 2 * Math.PI * 21;
 
-/** Width the big figure and the title may use, inside the ring. */
+/** Width a message key's big figure may use, inside the ring. */
 const INNER = 112;
 
 export type KeyFlash = { text: string; ok: boolean };
@@ -90,34 +93,90 @@ function width(value: string, size: number, em = 0.58): number {
 	return [...value].length * em * size;
 }
 
+/** Width the title may use on a line, inside the ring. */
+const TITLE_W = 116;
+/** The band between the top row and the time left, where the title is centred. */
+const TITLE_TOP = 41;
+const TITLE_BOTTOM = 106;
 /**
- * The title in at most two lines of about twelve characters: wrapped at
- * spaces, the last line cut with an ellipsis. 17 units keeps it readable at
- * 72 px while leaving the big figure the most room.
+ * Sizes to try, largest first, and how many lines each may take: one line can
+ * be big, but two or three lines that large would crowd the time left.
  */
-export function titleLines(title: string, maxChars = 12, maxLines = 2): string[] {
-	const words = title.trim().split(/\s+/).filter(Boolean);
+const TITLE_FITS: ReadonlyArray<readonly [size: number, lines: number]> = [
+	[28, 1],
+	[26, 1],
+	[24, 2],
+	[22, 2],
+	[20, 3],
+	[18, 3],
+];
+
+/**
+ * textWidth is calibrated at weight 600; the key's bold system font runs about
+ * a tenth wider (measured on the README renders).
+ */
+const titleWidth = (s: string, size: number): number => textWidth(s, size) * 1.1;
+
+/**
+ * Greedy wrap at spaces into lines no wider than TITLE_W; a word wider than a
+ * line on its own is split by character.
+ */
+function wrap(title: string, size: number): string[] {
+	const fits = (s: string): boolean => titleWidth(s, size) <= TITLE_W;
 	const lines: string[] = [];
 	let line = "";
-	for (const word of words) {
-		const next = line ? `${line} ${word}` : word;
-		if ([...next].length <= maxChars) {
-			line = next;
-			continue;
+	for (let word of title.trim().split(/\s+/).filter(Boolean)) {
+		while (!fits(word)) {
+			const chars = [...word];
+			let n = chars.length - 1;
+			while (n > 1 && !fits(chars.slice(0, n).join(""))) n--;
+			if (line) lines.push(line);
+			lines.push(chars.slice(0, n).join(""));
+			line = "";
+			word = chars.slice(n).join("");
 		}
-		if (line) lines.push(line);
-		line = word;
-		if (lines.length === maxLines) break;
+		const next = line ? `${line} ${word}` : word;
+		if (fits(next)) line = next;
+		else {
+			if (line) lines.push(line);
+			line = word;
+		}
 	}
-	if (line && lines.length < maxLines) lines.push(line);
-	const used = lines.join(" ").split(" ").length;
-	const cut = (l: string): string => ([...l].length > maxChars ? `${[...l].slice(0, maxChars - 1).join("")}…` : l);
-	const out = lines.slice(0, maxLines).map(cut);
-	if (used < words.length && out.length > 0) {
-		const last = out[out.length - 1]!;
-		out[out.length - 1] = last.endsWith("…") ? last : `${[...last].slice(0, maxChars - 1).join("")}…`;
+	if (line) lines.push(line);
+	return lines;
+}
+
+/**
+ * The title as large as the middle of the key allows: one line at 28 units,
+ * wrapping to two lines at 24 and three at 20 as it shrinks to 18. Only a title that does
+ * not fit three lines at 18 is cut, with an ellipsis.
+ */
+export function fitTitle(title: string): { lines: string[]; size: number } {
+	const clean = title.trim() || "(no title)";
+	// Shrink before breaking a word; break a word before cutting the title.
+	const words = clean.split(/\s+/).length;
+	for (const whole of [true, false]) {
+		for (const [size, max] of TITLE_FITS) {
+			const lines = wrap(clean, size);
+			const broken = lines.join(" ").split(" ").length > words;
+			if (lines.length <= max && !(whole && broken)) return { lines, size };
+		}
 	}
-	return out.length > 0 ? out : ["(no title)"];
+	const [size, max] = TITLE_FITS[TITLE_FITS.length - 1]!;
+	const lines = wrap(clean, size).slice(0, max);
+	let last = lines[lines.length - 1]!;
+	while (last && titleWidth(`${last}…`, size) > TITLE_W) last = [...last].slice(0, -1).join("");
+	lines[lines.length - 1] = `${last.trimEnd()}…`;
+	return { lines, size };
+}
+
+/** The fitted title, centred in the band between the top row and the time left. */
+function titleBlock(title: string, color: string): string {
+	const { lines, size } = fitTitle(title);
+	const lh = size * 1.08;
+	const cap = size * 0.72;
+	const top = (TITLE_TOP + TITLE_BOTTOM) / 2 - ((lines.length - 1) * lh + cap) / 2;
+	return lines.map((l, i) => text(72, Math.round(top + cap + i * lh), l, size, color, 700)).join("");
 }
 
 /**
@@ -154,8 +213,8 @@ function stripes(color = STRIPE, opacity = 1): string {
 }
 
 /**
- * "+2" in a pill sitting on the bottom of the ring: events running now
- * that the row has no key for. The title above it gets one line.
+ * "+2" in a pill sitting on the bottom of the ring, in place of the time
+ * left: events running now that the row has no key for.
  */
 function moreBadge(n: number, fill: string, edge: string): string {
 	const label = `+${n}`;
@@ -171,12 +230,25 @@ function camera(color: string): string {
 	return `<g transform="translate(104 18)"><rect x="0" y="2" width="14" height="13" rx="3" fill="${color}"/><path d="M15 6.5 L22 2.5 V14.5 L15 10.5 Z" fill="${color}"/></g>`;
 }
 
-/** The big figure, optionally followed by a smaller unit ("25" "min"). */
-function figure(value: string, color: string, suffix = "", suffixColor = DIM, lift = 0): string {
+/** A message key's big figure, optionally followed by a smaller unit ("25" "min"). */
+function figure(value: string, color: string, suffix = "", suffixColor = DIM): string {
 	const suffixW = suffix ? width(suffix, 18, 0.55) + 4 : 0;
 	const size = Math.max(22, Math.min(44, Math.floor((INNER - suffixW) / ([...value].length * 0.58))));
 	const tail = suffix ? `<tspan font-size="18" font-weight="600" fill="${suffixColor}" dx="4">${esc(suffix)}</tspan>` : "";
-	return `<text x="72" y="${(size >= 36 ? 86 : 82) - lift}" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${tail}</text>`;
+	return `<text x="72" y="${size >= 36 ? 86 : 82}" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${tail}</text>`;
+}
+
+/**
+ * The time left, at the bottom: "2h 15m", or a number with a dimmer unit
+ * ("25" "min", "12m" "left"). It shrinks only for the rare label too wide for
+ * the gap between the ring's corners.
+ */
+function timeLeft(value: string, color: string, suffix = "", suffixColor = DIM): string {
+	const base = 22;
+	const tail = suffix ? textWidth(` ${suffix}`, 17) * 1.05 : 0;
+	const size = Math.max(18, Math.min(base, Math.floor((110 - tail) / ((textWidth(value, 1) || 1) * 1.1))));
+	const unit = suffix ? `<tspan font-size="17" font-weight="600" fill="${suffixColor}" dx="4">${esc(suffix)}</tspan>` : "";
+	return `<text x="72" y="127" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${unit}</text>`;
 }
 
 function bottom(lines: string[], color: string, size = 17): string {
@@ -219,13 +291,12 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const band = urgency(msUntil, running);
 	const fill = urgencyFill(msUntil, running, startMs, endMs, now);
 	const more = view.more ?? 0;
-	const title = titleLines(ev.title, 12, more > 0 ? 1 : 2);
 	const unsure = isUnsure(ev);
-	/** The title, or one line of it above the "+N" badge. */
-	const foot = (color: string, badge: string, edge: string): string =>
-		more > 0 ? text(72, 104, title[0]!, 17, color, 600) + moreBadge(more, badge, edge) : bottom(title, color);
-	/** With a badge the figure moves up, so the title fits between them. */
-	const lift = more > 0 ? 8 : 0;
+	/**
+	 * The time left, or in its place the "+N" pill: events running now that
+	 * the row has no key for. One or the other, so the bottom never crowds.
+	 */
+	const foot = (time: string, badge: string, edge: string): string => (more > 0 ? moreBadge(more, badge, edge) : time);
 
 	if (stale) {
 		// The last good read, kept while the calendar can't be read: all grey,
@@ -235,8 +306,8 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			(unsure ? stripes() : "") +
 			ring(null, 0) +
 			text(21, 33, "STALE", 16, AMBER, 800, "start") +
-			figure(countdown, DIM, "", DIM, lift) +
-			foot(DIM, DIM, BG) +
+			titleBlock(ev.title, DIM) +
+			foot(timeLeft(countdown, DIM), DIM, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
@@ -251,8 +322,8 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			// 16 beside the pill, so the two never touch.
 			text(21, 33, clockLabel(ev.start, view.tz, false), view.hasLink ? 16 : 18, ink, 700, "start") +
 			(view.hasLink ? pill("JOIN", ink) : "") +
-			figure(formatCountdown(msUntil, false, dayOffset), ink, "", DIM, lift) +
-			foot(ink, ink, RED) +
+			titleBlock(ev.title, ink) +
+			foot(timeLeft(formatCountdown(msUntil, false, dayOffset), ink), ink, RED) +
 			(flash ? flashBand(flash, RED) : "")
 		);
 	}
@@ -263,27 +334,27 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			ring(BAND.running, fill) +
 			text(21, 33, "NOW", 18, GREEN, 800, "start") +
 			(view.hasLink ? pill("JOIN", GREEN) : "") +
-			figure(leftLabel(endMs - now), GREEN, "left", DIM, lift) +
-			foot(SUB, GREEN, BG) +
+			titleBlock(ev.title, TEXT) +
+			foot(timeLeft(leftLabel(endMs - now), GREEN, "left"), GREEN, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
 
-	// Later today, another day, soon or near: the clock at the top, the
-	// countdown in the middle, coloured by band (calm stays white).
-	const color = band === "calm" ? TEXT : BAND[band];
+	// Later today, another day, soon or near: the clock at the top, the title
+	// in the middle, the time left below it coloured by band (calm stays light).
+	const color = band === "calm" ? SUB : BAND[band];
 	const when = dayOffset >= 1 ? clockLabel(ev.start, view.tz, true) : clockLabel(ev.start, view.tz, false);
 	const countdown = formatCountdown(msUntil, false, dayOffset);
 	const minutes = /^(\d+) min$/.exec(countdown);
-	const big = minutes ? figure(minutes[1]!, color, "min", DIM, lift) : figure(countdown, color, "", DIM, lift);
+	const time = minutes ? timeLeft(minutes[1]!, color, "min") : timeLeft(countdown, color);
 	const topSize = [...when].length > 5 ? 16 : 18;
 	return (
 		(unsure ? stripes() : "") +
 		ring(BAND[band], fill) +
 		text(21, 33, when, topSize, DIM, 700, "start") +
 		(view.hasLink ? camera(band === "calm" ? DIM : color) : "") +
-		big +
-		foot(SUB, BAND[band], BG) +
+		titleBlock(ev.title, TEXT) +
+		foot(time, BAND[band], BG) +
 		(flash ? flashBand(flash, BG) : "")
 	);
 }
