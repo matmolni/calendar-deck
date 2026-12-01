@@ -35,9 +35,9 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
 
 - **The title** fills the middle of the key, as large as it fits, over up to
   three lines.
-- **The time left** sits below it: `2h 15m`, `25 min`, a `m:ss` countdown in
-  the last ten minutes, `tomorrow` or `in 3 d` further out. Once an event has
-  started the key says `NOW` and how many minutes are left.
+- **The time left** sits below it: `in 2:15 h`, `in 25 min`, `in 30 sec` in
+  the last half minute, `tomorrow` or `in 3 days` further out. Once an event
+  has started the key says `NOW` and how long is left (`12 min left`).
 - **The colour** says how close it is. More than an hour away the key is grey;
   then blue within the hour, yellow within 30 minutes, orange within 10, and in
   the last two minutes the whole key turns red. In the last 10 seconds it
@@ -76,7 +76,7 @@ for the ones it has no room for.
 
 ## Dial (Stream Deck +)
 
-<img src="docs/images/dial.png" width="894" alt="Four dial strips: an event 2 hours away in blue, one 8 minutes away in orange, one that just started with the strip turned red, and a running event in green">
+<img src="docs/images/dial.png" width="894" alt="Four dial strips: an event 2 hours away in grey, one 9 minutes away in orange, one that just started with the strip turned red, and a running event in green">
 
 - **Rotate** to browse the upcoming events; after 20 seconds (adjustable)
   the display returns to the next one. **Press** to join the online meeting of
@@ -84,9 +84,10 @@ for the ones it has no room for.
 - The top line shows the calendar, with `×N` when the same event was on
   several calendars; then the title, the countdown and the start time (or the
   end time, while running), and a bar that fills as the start approaches.
-- The countdown and bar change colour at the same moments as the keys: blue,
-  amber within 30 minutes, orange within 10, red in the last two minutes,
-  green while running. When an event starts the
+- The countdown reads like the keys' (`in 25 min`), and it and the bar change
+  colour at the same moments: grey with an empty bar more than an hour away,
+  then blue, amber within 30 minutes, orange within 10, red in the last two
+  minutes, flashing red in the last 10 seconds, green while running. When an event starts the
   whole strip turns red for two minutes.
 - Long titles scroll.
 - Invitations you have not accepted show *Maybe ·* before the calendar name.
@@ -110,8 +111,8 @@ Each key and dial has its own settings; keys in a row share theirs.
   down to the next event that has not started yet.
 - **Sound.** A system sound when any of your events starts, including ones
   that overlap the event on screen. Events starting together chime once.
-- **Flash the key in the last 10 seconds** (keys only, on by default). Turn off
-  for a key that stays steady red until the event starts.
+- **Flash red in the last 10 seconds** (on by default). Turn off for a key or
+  dial that stays steady red until the event starts.
 
 All-day events are not shown.
 

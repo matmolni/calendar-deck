@@ -59,18 +59,22 @@ const col = (fb: Record<string, unknown>, key: string): string =>
 
 test("countdown formatting covers every magnitude", () => {
 	assert.equal(formatCountdown(0, true, 0), "NOW");
-	assert.equal(formatCountdown(598_000, false, 0), "9:58");
-	assert.equal(formatCountdown(42 * 60_000, false, 0), "42 min");
-	assert.equal(formatCountdown(3.34 * 3_600_000, false, 0), "3h 20m");
-	assert.equal(formatCountdown(11.08 * 3_600_000, false, 0), "11h 5m");
+	assert.equal(formatCountdown(25_000, false, 0), "in 25 sec");
+	assert.equal(formatCountdown(598_000, false, 0), "in 10 min");
+	assert.equal(formatCountdown(42 * 60_000, false, 0), "in 42 min");
+	assert.equal(formatCountdown(3.34 * 3_600_000, false, 0), "in 3:21 h");
+	assert.equal(formatCountdown(11.08 * 3_600_000, false, 0), "in 11:05 h");
 	assert.equal(formatCountdown(20 * 3_600_000, false, 1), "tomorrow");
-	assert.equal(formatCountdown(96 * 3_600_000, false, 4), "in 4 d");
+	assert.equal(formatCountdown(96 * 3_600_000, false, 4), "in 4 days");
 });
 
 test("countdown never exceeds the width of the left cell", () => {
-	for (const ms of [0, 1_000, 59_000, 600_000, 3_599_000, 35_000_000, 400_000_000]) {
-		for (const day of [0, 1, 3]) {
-			assert.ok(formatCountdown(ms, false, day).length <= 9, `too wide: ${formatCountdown(ms, false, day)}`);
+	// The countdown cell: 110 px at 22 px, weight 700 (a little wider than textWidth's 600).
+	for (const ms of [0, 1_000, 29_000, 59_000, 59 * 60_000, 600_000, 3_599_000, 35_000_000, 400_000_000]) {
+		for (const day of [0, 1, 3, 35]) {
+			if (day === 0 && ms > 24 * 3_600_000) continue; // not today
+			const s = formatCountdown(ms, false, day);
+			assert.ok(textWidth(s, 22) * 1.08 <= 110, `too wide: ${s}`);
 		}
 	}
 });
@@ -100,14 +104,15 @@ test("a running event switches the bar to elapsed progress", () => {
 });
 
 test("colour escalates toward the event but stays calm while browsing", () => {
-	const near = [ev(90), ev(7_200)];
+	const near = [ev(90), ev(240), ev(7_200)];
 	assert.equal(col(buildFeedback(state(near), 0, NOW), "countdown"), "#ff5555", "imminent is red");
 	assert.equal(
 		col(buildFeedback(state(near), 1, NOW), "countdown"),
 		"#e6e9ef",
 		"browsing must not borrow the urgent palette",
 	);
-	assert.equal(val(buildFeedback(state(near), 1, NOW), "page"), "2/2");
+	assert.equal(col(buildFeedback(state(near), 2, NOW), "countdown"), "#c9ced6", "beyond an hour it stays grey");
+	assert.equal(val(buildFeedback(state(near), 1, NOW), "page"), "2/3");
 	assert.equal(val(buildFeedback(state(near), 0, NOW), "page"), "NEXT");
 });
 
@@ -149,7 +154,7 @@ test("tick interval tracks the granularity actually on screen", () => {
 	assert.equal(tickInterval(state([ev(120)]), 0, NOW), 1_000);
 	assert.equal(tickInterval(state([ev(1_800)]), 0, NOW), 15_000);
 	assert.equal(tickInterval(state([ev(4 * 3_600)]), 0, NOW), 60_000);
-	assert.equal(tickInterval(state([ev(30 * 3_600)]), 0, NOW), 300_000);
+	assert.equal(tickInterval(state([ev(30 * 3_600, { dayStart: TODAY_START + 86_400 })]), 0, NOW), 300_000);
 	assert.equal(tickInterval(state([ev(-60)]), 0, NOW), 1_000, "running ticks every second");
 });
 
@@ -256,7 +261,7 @@ test("the tick follows the title even when the countdown is slow", () => {
 	const far = ev(30 * 3_600, { title: "Architecture Review with Platform" });
 	assert.equal(tickInterval(state([far]), 0, NOW, 0, timing), 2_500, "waits out the hold, not 5 minutes");
 	assert.ok(tickInterval(state([far]), 0, NOW, 2_700, timing) <= 180, "paced to the step once it moves");
-	const short = ev(30 * 3_600, { title: "Sprint Review" });
+	const short = ev(30 * 3_600, { title: "Sprint Review", dayStart: TODAY_START + 86_400 });
 	assert.equal(tickInterval(state([short]), 0, NOW, 0, timing), 300_000, "short titles keep the lazy tick");
 });
 
@@ -350,12 +355,10 @@ test("the tick clears the signal exactly when its window closes", () => {
 });
 
 test("hours carry instead of rendering sixty minutes", () => {
-	// 3.999h used to render as "3h 60m".
-	assert.equal(formatCountdown(4 * 3_600_000 - 1_000, false, 0), "4h 0m");
-	assert.equal(formatCountdown(3.5 * 3_600_000, false, 0), "3h 30m");
-	assert.equal(formatCountdown(9.995 * 3_600_000, false, 0), "10h 0m");
+	assert.equal(formatCountdown(4 * 3_600_000 - 1_000, false, 0), "in 4:00 h");
+	assert.equal(formatCountdown(3.5 * 3_600_000, false, 0), "in 3:30 h");
 	for (let ms = 60 * 60_000; ms < 10 * 3_600_000; ms += 7_000) {
-		assert.doesNotMatch(formatCountdown(ms, false, 0), /\b60m$/, `${ms}ms rendered sixty minutes`);
+		assert.doesNotMatch(formatCountdown(ms, false, 0), /:60 h$/, `${ms}ms rendered sixty minutes`);
 	}
 });
 
@@ -365,4 +368,27 @@ test("the bar carries the signal colour instead of being covered by it", () => {
 	assert.equal(bar.enabled, true, "the bar stays visible during the signal");
 	assert.equal(bar.bar_fill_c, "#b3261e", "and takes the signal colour");
 	assert.ok(bar.value > 0, "while still showing elapsed progress");
+});
+
+test("more than an hour out the dial is grey with an empty bar; within the hour it is blue", () => {
+	const later = buildFeedback(state([ev(2 * 3600)]), 0, NOW);
+	const bar = later.urgency as { value: number; bar_fill_c: string };
+	assert.equal(bar.value, 0);
+	assert.equal(col(later, "countdown"), "#c9ced6");
+	const soon = buildFeedback(state([ev(45 * 60)]), 0, NOW);
+	assert.equal((soon.urgency as { bar_fill_c: string }).bar_fill_c, "#4a90d9");
+	assert.ok((soon.urgency as { value: number }).value > 0);
+});
+
+test("in the last ten seconds the dial's backdrop blinks at 2 Hz, when blinking is on", () => {
+	const s = state([ev(5)]);
+	const at = (offset: number, blink = true) => buildFeedback(s, 0, NOW + offset, NOW, undefined, blink);
+	const lit = (fb: Record<string, unknown>) => (fb.canvas as { enabled: boolean }).enabled;
+	assert.equal(lit(at(0)), true);
+	assert.equal(lit(at(250)), false);
+	assert.equal(col(at(250), "countdown"), "#ff5555", "the dark half keeps the countdown red");
+	assert.equal(lit(at(500)), true);
+	assert.equal(lit(at(0, false)), false, "off: no blink");
+	assert.equal(lit(buildFeedback(s, 1, NOW, NOW, undefined, true)), false, "never while browsing");
+	assert.ok(tickInterval(s, 0, NOW + 100, NOW, undefined, true) <= 160, "wakes for each half beat");
 });

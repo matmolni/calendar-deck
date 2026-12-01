@@ -194,17 +194,41 @@ try {
 		const fast = host.imageCounts.get("k2");
 		const slow = host.imageCounts.get("k1");
 		await sleep(3200);
-		check("the m:ss countdown repaints every second", host.imageCounts.get("k2") - fast >= 2, `${fast} → ${host.imageCounts.get("k2")}`);
+		check("a key counting minutes is not repainted every second", host.imageCounts.get("k2") - fast <= 1, `${fast} → ${host.imageCounts.get("k2")}`);
 		check("a key two hours out is not repainted", host.imageCounts.get("k1") === slow, `${slow} → ${host.imageCounts.get("k1")}`);
+	});
+
+	await phase("the last seconds count down and flash", async () => {
+		fixture("final");
+		const first = () => ["k1", "k2", "k3"].find((c) => shows(c, ["Sprint Review"]));
+		await host.waitFor(() => first() && /> ?sec</.test(text(first())), 3000, "final fixture");
+		const k = first();
+		const before = host.imageCounts.get(k);
+		await sleep(2200);
+		check("the last half minute counts seconds", host.imageCounts.get(k) - before >= 2, `${before} → ${host.imageCounts.get(k)}`);
+		// Jump to the last ten seconds and watch the key alternate.
+		host.send({ event: "didReceiveDeepLink", payload: { url: "/clock=+00:00:12" } });
+		const seen = new Set();
+		for (let i = 0; i < 16; i++) {
+			seen.add(text(k).includes('<rect width="144" height="144" fill="#f23f43"/>') ? "lit" : "dark");
+			await sleep(100);
+		}
+		check("in the last ten seconds the key flashes red and dark", seen.has("lit") && seen.has("dark"), [...seen].join(","));
+		host.send({ event: "didReceiveDeepLink", payload: { url: "/clock=reset" } });
+		await sleep(300);
 	});
 
 	await phase("a running event", async () => {
 		fixture("running");
 		await host.waitFor(() => shows("k2", ["NOW"]), 3000, "NOW");
-		check("the first key says NOW and the time left", shows("k2", ["NOW"]) && text("k2").includes(">left<"));
+		check("the first key says NOW and the time left", shows("k2", ["NOW"]) && /> ?left</.test(text("k2")));
 		check("the next key shows the event after it", text("k3").includes(">Refinement<"));
-		const feedback = host.messagesFromPlugin("setFeedback").filter((m) => m.msg.context === "dial");
-		check("the dial still renders, the same event", feedback.some((m) => JSON.stringify(m.msg.payload).includes("Ops Daily")));
+		const dialShows = (title) =>
+			host
+				.messagesFromPlugin("setFeedback")
+				.some((m) => m.msg.context === "dial" && JSON.stringify(m.msg.payload).includes(title));
+		await host.waitFor(() => dialShows("Ops Daily"), 3000, "the dial");
+		check("the dial still renders, the same event", dialShows("Ops Daily"));
 		board("05-running", "fixture=running");
 	});
 

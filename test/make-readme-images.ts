@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CalendarState, MergedEvent, Rsvp } from "../src/calendar/store.js";
 import { type KeyEventView, keySvg, type KeyView } from "../src/render/key.js";
-import { buildFeedback } from "../src/render/strip.js";
+import { buildFeedback, textWidth } from "../src/render/strip.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PLUGIN = join(ROOT, "com.matmolni.calendar-deck.sdPlugin");
@@ -96,8 +96,11 @@ const signalPng = `data:image/png;base64,${readFileSync(join(PLUGIN, "imgs", "si
 
 /** Cuts text to the width of its cell, with an ellipsis, as the strip does. */
 function fit(text: string, width: number, size: number): string {
-	const max = Math.floor(width / (size * 0.56));
-	return [...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`;
+	const fits = (t: string): boolean => textWidth(t, size) * 1.08 <= width;
+	if (fits(text)) return text;
+	let cut = [...text];
+	while (cut.length > 1 && !fits(`${cut.join("")}…`)) cut = cut.slice(0, -1);
+	return `${cut.join("")}…`;
 }
 
 /** One dial's 200×100 touch-strip segment, from the layout and a feedback payload. */

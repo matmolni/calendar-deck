@@ -56,27 +56,62 @@ export function clockLabel(epochSeconds: number, tz: string, withWeekday: boolea
 }
 
 /**
- * Countdown text. The left cell is ~110px at 24px, so roughly seven glyphs —
- * every branch below fits that.
+ * A time label in parts, so a key can colour the figure and grey the words:
+ * "in" "25" "min", "1:05" "h" "left", or just "tomorrow". Every label reads
+ * "in <figure> <unit>" (or "<figure> <unit> left"), whatever the magnitude.
  */
+export type TimeLabel = { lead?: string; value: string; unit?: string; tail?: string };
+
+/** The label as one string, for the dial's single-colour cell. */
+export function labelText(label: TimeLabel): string {
+	return [label.lead, label.value, label.unit, label.tail].filter(Boolean).join(" ");
+}
+
+/** Seconds are shown only from this close to a start. */
+export const SECONDS_MS = 30_000;
+
+/** "1:05": whole minutes as hours and minutes. */
+function hoursMinutes(mins: number): string {
+	return `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Time until a start: "in 30 sec" in the last half minute, "in 25 min" within
+ * the hour, "in 2:15 h" later that day, "tomorrow", "in 3 days". Minutes
+ * round up, so a label never says less time than is left ("in 0 min").
+ */
+export function untilLabel(msUntil: number, dayOffset: number): TimeLabel {
+	if (msUntil <= SECONDS_MS) return { lead: "in", value: String(Math.max(0, Math.ceil(msUntil / 1000))), unit: "sec" };
+	const mins = Math.ceil(msUntil / 60_000);
+	if (mins < 60) return { lead: "in", value: String(mins), unit: "min" };
+	if (dayOffset === 1) return { value: "tomorrow" };
+	if (dayOffset >= 2) return { lead: "in", value: String(dayOffset), unit: "days" };
+	return { lead: "in", value: hoursMinutes(mins), unit: "h" };
+}
+
+/** Time left in a running event: "12 min left", "1:05 h left"; never "0 min". */
+export function leftLabel(msLeft: number): TimeLabel {
+	const mins = Math.max(1, Math.ceil(msLeft / 60_000));
+	return mins < 60 ? { value: String(mins), unit: "min", tail: "left" } : { value: hoursMinutes(mins), unit: "h", tail: "left" };
+}
+
+/** Countdown text for the dial: "NOW" while running, otherwise untilLabel. */
 export function formatCountdown(msUntil: number, running: boolean, dayOffset: number): string {
-	if (running) return "NOW";
-	const mins = msUntil / 60_000;
-	if (mins <= 10) {
-		const total = Math.max(0, Math.round(msUntil / 1000));
-		return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-	}
-	if (mins < 60) return `${Math.round(mins)} min`;
-	const hours = msUntil / 3_600_000;
-	if (dayOffset === 1) return "tomorrow";
-	if (dayOffset >= 2) return `in ${dayOffset} d`;
-	let h = Math.floor(hours);
-	let m = Math.round((hours - h) * 60);
-	if (m === 60) {
-		h += 1;
-		m = 0;
-	}
-	return `${h}h ${m}m`;
+	return running ? "NOW" : labelText(untilLabel(msUntil, dayOffset));
+}
+
+/**
+ * How long until an until/left label can next change: the next whole second
+ * in the last half minute, otherwise the next whole minute (labels round up,
+ * so they change as a minute boundary is crossed); never, for another day.
+ */
+export function labelChangeMs(msUntil: number, running: boolean, msLeft: number, dayOffset = 0): number {
+	if (running) return msLeft % 60_000 || 60_000;
+	if (msUntil <= 0) return 1_000;
+	if (msUntil <= SECONDS_MS) return msUntil % 1_000 || 1_000;
+	// "tomorrow" and "in 3 days" change at midnight, which the store re-reads anyway.
+	if (dayOffset >= 1 && msUntil >= 60 * 60_000) return Number.POSITIVE_INFINITY;
+	return Math.min(msUntil % 60_000 || 60_000, msUntil - SECONDS_MS);
 }
 
 /**

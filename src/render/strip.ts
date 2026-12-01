@@ -1,6 +1,17 @@
 import type { FeedbackPayload } from "@elgato/streamdeck";
 import { type CalendarState, isUnsure, type MergedEvent } from "../calendar/store.js";
-import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
+import {
+	BAND_EDGES_MS,
+	BLINK_HALF_MS,
+	blinkLit,
+	clockLabel,
+	FINAL_MS,
+	formatCountdown,
+	labelChangeMs,
+	urgency,
+	urgencyFill,
+	type Urgency,
+} from "./timing.js";
 
 export { formatCountdown, urgencyFill } from "./timing.js";
 
@@ -14,6 +25,8 @@ const BAR_GREY = "#55595f";
 
 type Band = { text: string; fill: string };
 
+/** More than an hour out: grey, and the bar stays empty. */
+const BAND_LATER: Band = { text: "#c9ced6", fill: BAR_GREY };
 const BAND_CALM: Band = { text: "#e6e9ef", fill: "#4a90d9" };
 const BAND_SOON: Band = { text: "#ffd45e", fill: "#e8b23a" };
 const BAND_NEAR: Band = { text: "#ff8c42", fill: "#ff8c42" };
@@ -21,7 +34,7 @@ const BAND_IMMINENT: Band = { text: "#ff5555", fill: "#ff5555" };
 const BAND_RUNNING: Band = { text: "#5ad17a", fill: "#3a7d4e" };
 
 const BANDS: Record<Urgency, Band> = {
-	later: BAND_CALM,
+	later: BAND_LATER,
 	calm: BAND_CALM,
 	soon: BAND_SOON,
 	near: BAND_NEAR,
@@ -34,9 +47,10 @@ function band(msUntil: number, running: boolean): Band {
 }
 
 /**
- * How long the backdrop stays lit after an event starts. Solid, not blinking —
- * a strobing 200×100 canvas is exactly the redraw pattern the strip shows as
- * flicker, and "it has started" does not need motion to be noticed.
+ * How long the backdrop stays lit after an event starts. Solid, not blinking:
+ * "it has started" does not need motion to be noticed. The last seconds
+ * before a start do blink it (see `blink` in buildFeedback), which only
+ * toggles the backdrop's `enabled` and the countdown's colour, never the image.
  */
 export const SIGNAL_MS = 2 * 60 * 1000;
 const SIGNAL_FILL = "#b3261e";
@@ -196,6 +210,7 @@ export function buildFeedback(
 	now: number,
 	titlePhaseMs: number = now,
 	timing: TitleTiming = DEFAULT_TITLE_TIMING,
+	blink = false,
 ): Feedback {
 	switch (state.kind) {
 		case "booting":
@@ -245,14 +260,24 @@ export function buildFeedback(
 
 	// Paged away from the next event, force the calm palette: red must keep
 	// meaning "your next thing is imminent", not "the thing you're browsing is".
-	const colors = state.stale ? { text: DIM, fill: BAR_GREY } : browsing ? BAND_CALM : band(msUntil, running);
+	const later = urgency(msUntil, running) === "later";
+	const colors = state.stale
+		? { text: DIM, fill: BAR_GREY }
+		: browsing
+			? later
+				? BAND_LATER
+				: BAND_CALM
+			: band(msUntil, running);
 
 	const countdown = formatCountdown(msUntil, running, dayOffset);
 	const clock = running
 		? `→ ${clockLabel(ev.end, state.tz, false)}`
 		: clockLabel(ev.start, state.tz, dayOffset >= 2);
 
-	const signal = signalCanvas(msUntil, browsing, state.stale);
+	// The last seconds before the next event: the red backdrop blinks at 2 Hz.
+	const blinking = blink && !browsing && !state.stale && !running && msUntil > 0 && msUntil <= FINAL_MS;
+	const started = signalCanvas(msUntil, browsing, state.stale);
+	const signal = { enabled: started.enabled || (blinking && blinkLit(now)) };
 
 	return {
 		canvas: signal,
@@ -266,7 +291,7 @@ export function buildFeedback(
 		clock: { value: clock, color: signal.enabled ? "#f2d4d2" : state.stale ? DIM : "#c9ced6" },
 		urgency: {
 			enabled: true,
-			value: Math.round(urgencyFill(msUntil, running, startMs, endMs, now)),
+			value: later && !state.stale ? 0 : Math.round(urgencyFill(msUntil, running, startMs, endMs, now)),
 			bar_fill_c: signal.enabled ? SIGNAL_FILL : colors.fill,
 			bar_bg_c: signal.enabled ? SIGNAL_BAR_BG : BAR_BG,
 		},
@@ -276,7 +301,7 @@ export function buildFeedback(
 /**
  * How long until the rendered string could next change. Keeps a 1s tick cheap:
  * the payload diff suppresses most sends anyway, but there is no reason to wake
- * every second for a countdown reading "in 4 d".
+ * every second for a countdown reading "in 4 days".
  */
 export function tickInterval(
 	state: CalendarState,
@@ -284,18 +309,30 @@ export function tickInterval(
 	now: number,
 	titlePhaseMs: number = now,
 	timing: TitleTiming = DEFAULT_TITLE_TIMING,
+	blink = false,
 ): number {
 	const ev = state.events[index];
 	if (!ev) return 60_000;
 	const msUntil = ev.start * 1000 - now;
 	const running = msUntil <= 0 && now < ev.end * 1000;
-	const countdown = running || msUntil <= 10 * 60_000
+	const cadence = running || msUntil <= 10 * 60_000
 		? 1_000
 		: msUntil <= 60 * 60_000
 			? 15_000
 			: msUntil <= 10 * 3600_000
 				? 60_000
 				: 300_000;
+	// On the moment the label or the colour changes, not up to a tick later.
+	const edge = running ? undefined : BAND_EDGES_MS.find((ms) => msUntil > ms);
+	const countdown = Math.min(
+		cadence,
+		labelChangeMs(msUntil, running, ev.end * 1000 - now, Math.round((ev.dayStart - state.todayStart) / 86_400)) + 20,
+		edge === undefined ? Number.POSITIVE_INFINITY : msUntil - edge + 20,
+		// Each half beat of the blink in the last seconds.
+		blink && index === 0 && !running && msUntil > 0 && msUntil <= FINAL_MS
+			? BLINK_HALF_MS - (now % BLINK_HALF_MS) + 5
+			: Number.POSITIVE_INFINITY,
+	);
 	// A scrolling title must not be held back by a slow countdown tick.
 	const title = titleWindow(ev.title, titlePhaseMs, timing).nextChangeMs;
 	// Nor must the backdrop stay lit past its window.

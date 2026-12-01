@@ -1,7 +1,17 @@
 import { isUnsure, type MergedEvent } from "../calendar/store.js";
 import { dataUrl, esc, inkOn, KEY } from "../lib/svg.js";
 import { textWidth } from "./strip.js";
-import { blinkLit, clockLabel, FINAL_MS, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
+import {
+	blinkLit,
+	clockLabel,
+	FINAL_MS,
+	leftLabel,
+	type TimeLabel,
+	untilLabel,
+	urgency,
+	urgencyFill,
+	type Urgency,
+} from "./timing.js";
 
 /**
  * The Next Event key face, drawn on the 144-unit canvas (72 px on an MK.2).
@@ -252,16 +262,39 @@ function figure(value: string, color: string, suffix = "", suffixColor = DIM): s
 }
 
 /**
- * The time left, at the bottom: "2h 15m", or a number with a dimmer unit
- * ("25" "min", "12m" "left"). It shrinks only for the rare label too wide for
- * the gap between the ring's corners.
+ * The time left, at the bottom: the figure in the band's colour, the words
+ * around it ("in", the unit, "left") smaller and grey, as in "in 25 min" or
+ * "1:05 h left". The figure shrinks only for the rare label too wide for the
+ * gap between the ring's corners.
  */
-function timeLeft(value: string, color: string, suffix = "", suffixColor = DIM): string {
-	const base = 22;
-	const tail = suffix ? textWidth(` ${suffix}`, 17) * 1.05 : 0;
-	const size = Math.max(18, Math.min(base, Math.floor((110 - tail) / ((textWidth(value, 1) || 1) * 1.1))));
-	const unit = suffix ? `<tspan font-size="17" font-weight="600" fill="${suffixColor}" dx="4">${esc(suffix)}</tspan>` : "";
-	return `<text x="72" y="127" ${FONT} font-size="${size}" font-weight="800" fill="${color}" text-anchor="middle">${esc(value)}${unit}</text>`;
+function timeLeft(label: TimeLabel, color: string, words = DIM): string {
+	const small = 17;
+	const gap = 4;
+	// Bold runs wider than textWidth's weight 600; the figure is heavier still.
+	const wordW = (w: string): number => textWidth(w, small) * 1.05;
+	const words_ = [label.lead, label.unit, label.tail].filter((w): w is string => Boolean(w));
+	const room = 112 - words_.reduce((sum, w) => sum + wordW(w) + gap, 0);
+	const size = Math.max(18, Math.min(22, Math.floor(room / ((textWidth(label.value, 1) || 1) * 1.1))));
+	// Each part is its own <text>, placed by measured width. Spaces inside or
+	// between tspans, and dx offsets on them, are all dropped by Stream Deck's
+	// renderer (Qt), which ran "in" into the figure.
+	const parts = [
+		label.lead ? { t: label.lead, size: small, weight: 600, fill: words, w: wordW(label.lead) } : null,
+		{ t: label.value, size, weight: 800, fill: color, w: textWidth(label.value, size) * 1.1 },
+		label.unit ? { t: label.unit, size: small, weight: 600, fill: words, w: wordW(label.unit) } : null,
+		label.tail ? { t: label.tail, size: small, weight: 600, fill: words, w: wordW(label.tail) } : null,
+	].filter((p): p is NonNullable<typeof p> => p !== null);
+	// A lone word ("tomorrow") needs no measuring: centre it exactly.
+	if (parts.length === 1) return text(72, 127, parts[0]!.t, parts[0]!.size, parts[0]!.fill, parts[0]!.weight);
+	const total = parts.reduce((sum, p) => sum + p.w, 0) + gap * (parts.length - 1);
+	let x = 72 - total / 2;
+	return parts
+		.map((p) => {
+			const out = text(Math.round(x * 10) / 10, 127, p.t, p.size, p.fill, p.weight, "start");
+			x += p.w + gap;
+			return out;
+		})
+		.join("");
 }
 
 function bottom(lines: string[], color: string, size = 17): string {
@@ -285,15 +318,6 @@ function noCalendar(color: string): string {
 	);
 }
 
-/** "12m", "1h 5m": time left in a running event. */
-export function leftLabel(msLeft: number): string {
-	const mins = Math.max(0, Math.ceil(msLeft / 60_000));
-	if (mins < 60) return `${mins}m`;
-	const h = Math.floor(mins / 60);
-	const m = mins % 60;
-	return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
 function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const { event: ev, now, stale } = view;
 	const startMs = ev.start * 1000;
@@ -311,7 +335,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	if (stale) {
 		// The last good read, kept while the calendar can't be read: all grey,
 		// with the word on the key so the grey is never mistaken for "calm".
-		const countdown = running ? leftLabel(endMs - now) : formatCountdown(msUntil, false, dayOffset);
+		const countdown = running ? leftLabel(endMs - now) : untilLabel(msUntil, dayOffset);
 		return (
 			(unsure ? stripes() : "") +
 			ring(null, 0) +
@@ -337,7 +361,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			text(21, 33, clockLabel(ev.start, view.tz, false), view.hasLink ? 16 : 18, ink, 700, "start") +
 			(view.hasLink ? pill("JOIN", ink) : "") +
 			titleBlock(ev.title, ink) +
-			foot(timeLeft(formatCountdown(msUntil, false, dayOffset), ink), ink, RED) +
+			foot(timeLeft(untilLabel(msUntil, dayOffset), ink, ink), ink, RED) +
 			(flash ? flashBand(flash, RED) : "")
 		);
 	}
@@ -349,7 +373,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			text(21, 33, clockLabel(ev.start, view.tz, false), view.hasLink ? 16 : 18, RED, 700, "start") +
 			(view.hasLink ? pill("JOIN", RED) : "") +
 			titleBlock(ev.title, TEXT) +
-			foot(timeLeft(formatCountdown(msUntil, false, dayOffset), RED), RED, BG) +
+			foot(timeLeft(untilLabel(msUntil, dayOffset), RED), RED, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
@@ -361,7 +385,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			text(21, 33, "NOW", 18, GREEN, 800, "start") +
 			(view.hasLink ? pill("JOIN", GREEN) : "") +
 			titleBlock(ev.title, TEXT) +
-			foot(timeLeft(leftLabel(endMs - now), GREEN, "left"), GREEN, BG) +
+			foot(timeLeft(leftLabel(endMs - now), GREEN), GREEN, BG) +
 			(flash ? flashBand(flash, BG) : "")
 		);
 	}
@@ -371,9 +395,7 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	// hour out ("later") it is all grey, with an empty ring.
 	const color = BAND[band];
 	const when = dayOffset >= 1 ? clockLabel(ev.start, view.tz, true) : clockLabel(ev.start, view.tz, false);
-	const countdown = formatCountdown(msUntil, false, dayOffset);
-	const minutes = /^(\d+) min$/.exec(countdown);
-	const time = minutes ? timeLeft(minutes[1]!, color, "min") : timeLeft(countdown, color);
+	const time = timeLeft(untilLabel(msUntil, dayOffset), color);
 	const topSize = [...when].length > 5 ? 16 : 18;
 	return (
 		(unsure ? stripes() : "") +

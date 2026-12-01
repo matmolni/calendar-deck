@@ -110,7 +110,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 			(i) =>
 				`  dial ${i.action.id.slice(0, 8)} calendars=${i.cfg.calendarIds.length || "all"} ` +
 				`dedupe=${i.cfg.dedupe} hideFree=${i.cfg.hideFree} showRunning=${i.cfg.showRunning} ` +
-				`sound=${i.cfg.sound ? i.cfg.soundName : "off"} autoReturn=${i.cfg.autoReturnSec}s`,
+				`sound=${i.cfg.sound ? i.cfg.soundName : "off"} autoReturn=${i.cfg.autoReturnSec}s blink=${i.cfg.blink}`,
 		);
 	}
 
@@ -390,6 +390,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 					this.#store.now(),
 					now - inst.marqueeAnchor,
 					this.#titleTiming,
+					inst.cfg.blink,
 				),
 			);
 		}
@@ -453,10 +454,10 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const feedback =
 			inst.flashUntil > now
 				? {
-						...buildFeedback(state, index, this.#store.now(), phase, this.#titleTiming),
+						...buildFeedback(state, index, this.#store.now(), phase, this.#titleTiming, inst.cfg.blink),
 						evtitle: { value: inst.flashText },
 					}
-				: buildFeedback(state, index, this.#store.now(), phase, this.#titleTiming);
+				: buildFeedback(state, index, this.#store.now(), phase, this.#titleTiming, inst.cfg.blink);
 
 		// setFeedbackLayout resets items to their layout defaults, so a forced
 		// render must send everything; otherwise send only what changed.

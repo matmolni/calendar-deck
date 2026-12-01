@@ -90,7 +90,7 @@ export type Config = {
 	autoReturnSec: number;
 	/** Keep an event that is happening right now at the top of the list. */
 	showRunning: boolean;
-	/** Keys: flash red in the last seconds before an event starts. */
+	/** Flash red in the last seconds before an event starts. */
 	blink: boolean;
 };
 

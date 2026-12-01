@@ -14,7 +14,7 @@ import {
 } from "../calendar/store.js";
 import { pickMeetingLink } from "../links.js";
 import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
-import { BAND_EDGES_MS, BLINK_HALF_MS, FINAL_MS } from "../render/timing.js";
+import { BAND_EDGES_MS, BLINK_HALF_MS, FINAL_MS, labelChangeMs } from "../render/timing.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 import { assignSlots, groupKey } from "./sequence.js";
 
@@ -470,10 +470,10 @@ export class KeyController {
 
 	/**
 	 * Wakes as often as the fastest-changing key needs: every half beat for a
-	 * key flashing in its last seconds, every second for a m:ss countdown or a
-	 * running event, every 15 s within the hour, every minute otherwise, and
-	 * on the moment a shown event changes band. Unchanged images are not sent,
-	 * so ticks are cheap.
+	 * key flashing in its last seconds, every second within ten minutes or
+	 * while running (the ring moves), every 15 s within the hour, every minute
+	 * otherwise, and on the moment a shown event changes band or its time
+	 * label changes. Unchanged images are not sent, so ticks are cheap.
 	 */
 	#schedule(): void {
 		clearTimeout(this.#tick);
@@ -488,6 +488,9 @@ export class KeyController {
 			const msUntil = ev.start * 1000 - now;
 			const running = msUntil <= 0 && now < ev.end * 1000;
 			delay = Math.min(delay, running || msUntil <= 10 * 60_000 ? 1_000 : msUntil <= 60 * 60_000 ? 15_000 : 60_000);
+			// On the moment "in 25 min" becomes "in 24 min", not up to a tick later.
+			const dayOffset = Math.round((ev.dayStart - this.#opts.store.getState().todayStart) / 86_400);
+			delay = Math.min(delay, labelChangeMs(msUntil, running, ev.end * 1000 - now, dayOffset) + 20);
 			if (running) continue;
 			if (inst.cfg.blink && msUntil > 0 && msUntil <= FINAL_MS) {
 				delay = Math.min(delay, BLINK_HALF_MS - (now % BLINK_HALF_MS) + 5);
