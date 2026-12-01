@@ -3,6 +3,23 @@
 What changed in each CalendarDeck release, for the people using it. Each
 section is published as that version's release notes on GitHub.
 
+## 0.2.0
+
+A clearer key face, and colours that tell you at a glance how close an event is.
+
+- **The event's title comes first**: it fills the middle of the key, as large
+  as it fits over up to three lines, with the time left below it.
+- **Times read the same way everywhere**, on keys and the dial: `in 30sec`,
+  `in 25min`, `in 2:10h`, `tomorrow`, `in 3 days`, and `12min left` while an
+  event runs. Seconds only appear in the last half minute.
+- **New colour steps**: grey more than an hour away, then blue within the
+  hour, yellow within 30 minutes, orange within 10 and red in the last two.
+  The red is less pink on the Stream Deck's screen.
+- **The last 10 seconds flash red**, on keys and the dial. Turn it off with
+  *Flash red in the last 10 seconds* in a key's or dial's settings.
+- With overlapping events, the **+N** pill now sits in the corner of the last
+  key, so it still shows the time left.
+
 ## 0.1.0
 
 The first release of CalendarDeck: your macOS Calendar on Stream Deck.
