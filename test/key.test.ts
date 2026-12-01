@@ -168,10 +168,12 @@ test("an unanswered or maybe invitation is striped; an accepted one is not", () 
 	assert.doesNotMatch(keySvg(view(30)), striped);
 });
 
-test("the row's last key counts the running events it has no room for, in place of the time left", () => {
-	const t = texts(keySvg(view(-5, { more: 2 }, { title: "Quarterly planning review" })));
+test("the row's last key counts the running events it has no room for, over the time left", () => {
+	const svg = keySvg(view(-5, { more: 2 }, { title: "Quarterly planning review" }));
+	const t = texts(svg);
 	assert.ok(t.includes("+2"), t.join(" | "));
-	assert.ok(!t.includes("25m") && !t.includes("left"), t.join(" | "));
+	assert.ok(t.includes("25m") && t.includes("left"), "the time left stays");
+	assert.ok(svg.indexOf(">+2<") > svg.indexOf(">left<"), "the pill is drawn over it");
 	assert.ok(t.includes("Quarterly"), "the title stays whole");
 	assert.ok(!texts(keySvg(view(-5))).some((x) => x.startsWith("+")));
 });

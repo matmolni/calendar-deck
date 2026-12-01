@@ -213,15 +213,17 @@ function stripes(color = STRIPE, opacity = 1): string {
 }
 
 /**
- * "+2" in a pill sitting on the bottom of the ring, in place of the time
- * left: events running now that the row has no key for.
+ * "+2" in a pill over the bottom-right corner of the ring: events running now
+ * that the row has no key for. It is drawn last, over the time left, with an
+ * edge in the key's background so the two stay apart where they overlap.
  */
 function moreBadge(n: number, fill: string, edge: string): string {
 	const label = `+${n}`;
 	const w = 22 + [...label].length * 11;
+	const x = 141 - w;
 	return (
-		`<rect x="${72 - w / 2}" y="114" width="${w}" height="26" rx="13" fill="${fill}" stroke="${edge}" stroke-width="3"/>` +
-		text(72, 133, label, 18, inkOn(fill), 800)
+		`<rect x="${x}" y="114" width="${w}" height="27" rx="13.5" fill="${fill}" stroke="${edge}" stroke-width="3"/>` +
+		text(x + w / 2, 134, label, 18, inkOn(fill), 800)
 	);
 }
 
@@ -292,11 +294,8 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const fill = urgencyFill(msUntil, running, startMs, endMs, now);
 	const more = view.more ?? 0;
 	const unsure = isUnsure(ev);
-	/**
-	 * The time left, or in its place the "+N" pill: events running now that
-	 * the row has no key for. One or the other, so the bottom never crowds.
-	 */
-	const foot = (time: string, badge: string, edge: string): string => (more > 0 ? moreBadge(more, badge, edge) : time);
+	/** The time left, with the "+N" pill over its corner when the row hides running events. */
+	const foot = (time: string, badge: string, edge: string): string => time + (more > 0 ? moreBadge(more, badge, edge) : "");
 
 	if (stale) {
 		// The last good read, kept while the calendar can't be read: all grey,
