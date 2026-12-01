@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MergedEvent } from "../src/calendar/store.js";
 import { fitTitle, type KeyEventView, keySvg, type KeyView, leftLabel } from "../src/render/key.js";
+import { urgency } from "../src/render/timing.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
 const midnight = (ms: number): number => {
@@ -50,12 +51,12 @@ test("later today: the countdown in hours and minutes, the start time, the title
 test("within the hour the figure is the minutes, with the unit beside it", () => {
 	const svg = keySvg(view(25));
 	assert.match(svg, />25<tspan[^>]*>min</);
-	assert.match(svg, /#ffaa00/, "amber: soon");
+	assert.match(svg, /#ffcc00/, "yellow: within half an hour");
 });
 
 test("in the final two minutes the whole key turns red and offers JOIN", () => {
 	const svg = keySvg(view(2));
-	assert.match(svg, /<rect width="144" height="144" fill="#ff0040"\/>/);
+	assert.match(svg, /<rect width="144" height="144" fill="#f23f43"\/>/);
 	assert.ok(texts(svg).includes("JOIN"));
 	assert.ok(texts(svg).includes("2:00"));
 });
@@ -181,4 +182,40 @@ test("the row's last key counts the running events it has no room for, over the 
 test("no colour is written as 8-digit hex, which Stream Deck's renderer misreads", () => {
 	const views: KeyView[] = [view(1), view(-5), view(30, { stale: true }), view(1, {}, { rsvp: "pending" })];
 	for (const v of views) assert.doesNotMatch(keySvg(v), /#[0-9a-f]{8}\b/i);
+});
+
+test("band edges: grey past an hour, then blue, yellow, orange and red", () => {
+	const at = (min: number) => urgency(min * 60_000, false);
+	assert.deepEqual([61, 60, 31, 30, 11, 10, 3, 2, 0.1].map(at), [
+		"later",
+		"calm",
+		"calm",
+		"soon",
+		"soon",
+		"near",
+		"near",
+		"imminent",
+		"imminent",
+	]);
+});
+
+test("more than an hour out the key is grey: no progress on the ring, no band colour", () => {
+	const svg = keySvg(view(135));
+	assert.doesNotMatch(svg, /stroke-dasharray/, "no progress arc");
+	assert.doesNotMatch(svg, /#0080ff|#ffcc00|#ff6600|#f23f43/);
+	assert.match(keySvg(view(45)), /stroke="#0080ff"[^>]*stroke-dasharray/, "within the hour: blue");
+});
+
+test("in the last ten seconds a key flashes at 2 Hz, between the red key and a dark one", () => {
+	const red = /<rect width="144" height="144" fill="#f23f43"\/>/;
+	const at = (offsetMs: number, blink = true) => {
+		const start = Math.round(NOW / 1000) + 5; // five seconds out
+		return keySvg(view(0, { now: start * 1000 - 5_000 + offsetMs, blink }, { start, end: start + 1800 }));
+	};
+	assert.match(at(0), red, "lit");
+	assert.doesNotMatch(at(250), red, "dark a quarter second later");
+	assert.match(at(250), /stroke="#f23f43"/, "the dark phase keeps the red on its ring");
+	assert.match(at(500), red, "lit again");
+	assert.match(at(250, false), red, "with flashing off it stays red");
+	assert.match(keySvg(view(1, { now: NOW + 250, blink: true })), red, "before the last ten seconds it does not flash");
 });

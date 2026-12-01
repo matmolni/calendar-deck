@@ -14,6 +14,7 @@ import {
 } from "../calendar/store.js";
 import { pickMeetingLink } from "../links.js";
 import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
+import { BAND_EDGES_MS, BLINK_HALF_MS, FINAL_MS } from "../render/timing.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 import { assignSlots, groupKey } from "./sequence.js";
 
@@ -76,7 +77,16 @@ type Instance = { handle: KeyHandle; cfg: Config };
  * filter or the sound never quietly splits the row. Calendars are not among
  * them: the calendar window asks whether to change the row (applyCalendarsToRow).
  */
-const ROW_SETTINGS = ["dedupe", "hideFree", "showRunning", "sound", "soundName", "roomBaseUrl", "extraHosts"] as const;
+const ROW_SETTINGS = [
+	"dedupe",
+	"hideFree",
+	"showRunning",
+	"sound",
+	"soundName",
+	"roomBaseUrl",
+	"extraHosts",
+	"blink",
+] as const;
 
 const VIEWER = "keys";
 
@@ -424,6 +434,7 @@ export class KeyController {
 			stale: state.stale,
 			hasLink: pickMeetingLink(ev, inst.cfg) !== null,
 			...(more > 0 ? { more } : {}),
+			...(inst.cfg.blink ? { blink: true } : {}),
 		};
 	}
 
@@ -458,9 +469,11 @@ export class KeyController {
 	}
 
 	/**
-	 * Wakes as often as the fastest-changing key needs: every second for a
-	 * m:ss countdown or a running event, every 15 s within the hour, every
-	 * minute otherwise. Unchanged images are not sent, so ticks are cheap.
+	 * Wakes as often as the fastest-changing key needs: every half beat for a
+	 * key flashing in its last seconds, every second for a m:ss countdown or a
+	 * running event, every 15 s within the hour, every minute otherwise, and
+	 * on the moment a shown event changes band. Unchanged images are not sent,
+	 * so ticks are cheap.
 	 */
 	#schedule(): void {
 		clearTimeout(this.#tick);
@@ -469,12 +482,18 @@ export class KeyController {
 		const now = this.#opts.store.now();
 		const slots = this.#slots();
 		let delay = 60_000;
-		for (const id of this.#instances.keys()) {
+		for (const [id, inst] of this.#instances) {
 			const ev = this.#eventFor(id, slots);
 			if (!ev) continue;
 			const msUntil = ev.start * 1000 - now;
 			const running = msUntil <= 0 && now < ev.end * 1000;
 			delay = Math.min(delay, running || msUntil <= 10 * 60_000 ? 1_000 : msUntil <= 60 * 60_000 ? 15_000 : 60_000);
+			if (running) continue;
+			if (inst.cfg.blink && msUntil > 0 && msUntil <= FINAL_MS) {
+				delay = Math.min(delay, BLINK_HALF_MS - (now % BLINK_HALF_MS) + 5);
+			}
+			const edge = BAND_EDGES_MS.find((ms) => msUntil > ms);
+			if (edge !== undefined) delay = Math.min(delay, msUntil - edge + 20);
 		}
 		// Wake on the next start of any event, shown or not, so its chime and a
 		// "+N" are on time.

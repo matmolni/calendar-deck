@@ -1,7 +1,7 @@
 import { isUnsure, type MergedEvent } from "../calendar/store.js";
 import { dataUrl, esc, inkOn, KEY } from "../lib/svg.js";
 import { textWidth } from "./strip.js";
-import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
+import { blinkLit, clockLabel, FINAL_MS, formatCountdown, urgency, urgencyFill, type Urgency } from "./timing.js";
 
 /**
  * The Next Event key face, drawn on the 144-unit canvas (72 px on an MK.2).
@@ -9,9 +9,11 @@ import { clockLabel, formatCountdown, urgency, urgencyFill, type Urgency } from 
  * The title, as large as it fits, fills the middle; the time left sits below
  * it in the band's colour, and the start time (or NOW) above. A ring round the
  * edge fills as the start approaches and, once the event runs, tracks how much
- * of it has gone.
- * The colour bands and the urgency curve are the dial strip's, so a key and a
- * dial read as one plugin. Text is 16 units and up, every colour-coded state
+ * of it has gone. More than an hour out the key stays grey, with no ring; then
+ * blue, yellow, orange and red as the start nears, and in the last seconds it
+ * flashes (unless the key's `blink` setting is off).
+ * The band edges and the urgency curve are the dial strip's, so a key and a
+ * dial change together. Text is 16 units and up, every colour-coded state
  * carries a word or a figure, and state colours are saturated: pastels wash
  * out on the MK.2 LCD (docs: the template's GUIDE, "Make keys legible").
  */
@@ -25,12 +27,19 @@ const TEXT = "#f2f4f7";
 const DIM = "#9aa1ab";
 const SUB = "#c9ced6";
 const AMBER = "#ffaa00";
-const RED = "#ff0040";
+const YELLOW = "#ffcc00";
+/**
+ * Leans orange on purpose: the MK.2 LCD pulls red towards pink, and a pure
+ * red there reads as magenta.
+ */
+const RED = "#f23f43";
 const GREEN = "#00ff44";
 
+/** Each band's colour; "later" has none, its key stays grey. */
 const BAND: Record<Urgency, string> = {
+	later: DIM,
 	calm: "#0080ff",
-	soon: AMBER,
+	soon: YELLOW,
 	near: "#ff6600",
 	imminent: RED,
 	running: GREEN,
@@ -68,6 +77,8 @@ export type KeyEventView = {
 	 * on the row's last key.
 	 */
 	more?: number;
+	/** Flash in the last FINAL_MS before the start (the key's `blink` setting). */
+	blink?: boolean;
 };
 
 export type KeyMessageKind =
@@ -311,7 +322,11 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 		);
 	}
 
-	if (band === "imminent") {
+	// The last seconds, flashing: every other half beat the key goes dark,
+	// with the red moved to its ring, clock and countdown.
+	const dark = view.blink === true && band === "imminent" && msUntil <= FINAL_MS && !blinkLit(now);
+
+	if (band === "imminent" && !dark) {
 		// The one loud state: a saturated red key, everything else in its ink.
 		const ink = inkOn(RED);
 		return (
@@ -324,6 +339,18 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 			titleBlock(ev.title, ink) +
 			foot(timeLeft(formatCountdown(msUntil, false, dayOffset), ink), ink, RED) +
 			(flash ? flashBand(flash, RED) : "")
+		);
+	}
+
+	if (dark) {
+		return (
+			(unsure ? stripes() : "") +
+			ring(RED, fill) +
+			text(21, 33, clockLabel(ev.start, view.tz, false), view.hasLink ? 16 : 18, RED, 700, "start") +
+			(view.hasLink ? pill("JOIN", RED) : "") +
+			titleBlock(ev.title, TEXT) +
+			foot(timeLeft(formatCountdown(msUntil, false, dayOffset), RED), RED, BG) +
+			(flash ? flashBand(flash, BG) : "")
 		);
 	}
 
@@ -340,8 +367,9 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	}
 
 	// Later today, another day, soon or near: the clock at the top, the title
-	// in the middle, the time left below it coloured by band (calm stays light).
-	const color = band === "calm" ? SUB : BAND[band];
+	// in the middle, the time left below it in the band's colour. More than an
+	// hour out ("later") it is all grey, with an empty ring.
+	const color = BAND[band];
 	const when = dayOffset >= 1 ? clockLabel(ev.start, view.tz, true) : clockLabel(ev.start, view.tz, false);
 	const countdown = formatCountdown(msUntil, false, dayOffset);
 	const minutes = /^(\d+) min$/.exec(countdown);
@@ -349,9 +377,9 @@ function eventFace(view: KeyEventView, flash?: KeyFlash): string {
 	const topSize = [...when].length > 5 ? 16 : 18;
 	return (
 		(unsure ? stripes() : "") +
-		ring(BAND[band], fill) +
+		ring(band === "later" ? null : BAND[band], fill) +
 		text(21, 33, when, topSize, DIM, 700, "start") +
-		(view.hasLink ? camera(band === "calm" ? DIM : color) : "") +
+		(view.hasLink ? camera(color) : "") +
 		titleBlock(ev.title, TEXT) +
 		foot(time, BAND[band], BG) +
 		(flash ? flashBand(flash, BG) : "")

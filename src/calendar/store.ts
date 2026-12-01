@@ -90,6 +90,8 @@ export type Config = {
 	autoReturnSec: number;
 	/** Keep an event that is happening right now at the top of the list. */
 	showRunning: boolean;
+	/** Keys: flash red in the last seconds before an event starts. */
+	blink: boolean;
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -103,6 +105,7 @@ export const DEFAULT_CONFIG: Config = {
 	soundName: "Ping",
 	autoReturnSec: 20,
 	showRunning: true,
+	blink: true,
 };
 
 /** Fills in defaults for anything a dial or key has not been configured with yet. */
@@ -121,6 +124,7 @@ export function readConfig(raw: Partial<Config> | undefined): Config {
 				? raw.autoReturnSec
 				: DEFAULT_CONFIG.autoReturnSec,
 		showRunning: typeof raw?.showRunning === "boolean" ? raw.showRunning : DEFAULT_CONFIG.showRunning,
+		blink: typeof raw?.blink === "boolean" ? raw.blink : DEFAULT_CONFIG.blink,
 	};
 }
 

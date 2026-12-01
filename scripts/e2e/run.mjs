@@ -153,7 +153,7 @@ try {
 		check("first key: the next event", shows("k1", ["Sprint", "Review"]));
 		check("second key: the one after", shows("k2", ["Design Crit"]));
 		check("third key: the one after that", text("k3").includes("1:1 with"), text("k3").match(/>[^<>]{3,}</g)?.join(" "));
-		check("the imminent event turns its key red", text("k1").includes('fill="#ff0040"'));
+		check("the imminent event turns its key red", text("k1").includes('fill="#f23f43"'));
 		check("a key with other filters starts its own row", shows("solo", ["Sprint", "Review"]));
 		check("a key on another device starts its own row", shows("plus-key", ["Sprint", "Review"]));
 		board("02-sequence", "fixture=sequence: red, amber, calm");

@@ -21,6 +21,7 @@ const BAND_IMMINENT: Band = { text: "#ff5555", fill: "#ff5555" };
 const BAND_RUNNING: Band = { text: "#5ad17a", fill: "#3a7d4e" };
 
 const BANDS: Record<Urgency, Band> = {
+	later: BAND_CALM,
 	calm: BAND_CALM,
 	soon: BAND_SOON,
 	near: BAND_NEAR,

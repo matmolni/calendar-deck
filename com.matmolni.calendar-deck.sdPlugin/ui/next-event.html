@@ -119,6 +119,10 @@
 			<input type="checkbox" id="showRunning" />
 			<label for="showRunning">Keep an event that is running now at the front</label>
 		</div>
+		<div class="row key-only" hidden>
+			<input type="checkbox" id="blink" />
+			<label for="blink">Flash the key in the last 10 seconds before an event</label>
+		</div>
 		<div class="row">
 			<input type="checkbox" id="sound" />
 			<label for="sound">Play a sound when an event starts</label>
@@ -158,6 +162,7 @@
 				soundName: "Ping",
 				autoReturnSec: 20,
 				showRunning: true,
+				blink: true,
 			};
 			const SOUNDS = [
 				"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero",
@@ -214,11 +219,11 @@
 				const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 				let status;
 				if (rowSize === pageSize) {
-					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link and sound changes here apply to all of them.`;
+					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link, sound and flash changes here apply to all of them.`;
 				} else if (rowSize === 1) {
 					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows events on its own instead of continuing their row.`;
 				} else {
-					status = `This is key ${position} of a row of ${rowSize}; filter, link and sound changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
+					status = `This is key ${position} of a row of ${rowSize}; filter, link, sound and flash changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
 				}
 				$("page-status").textContent = status;
 				$("syncPage").hidden = rowSize === pageSize;
@@ -331,6 +336,7 @@
 				sel.disabled = !$("sound").checked;
 				$("previewSound").disabled = !$("sound").checked;
 				$("showRunning").checked = config.showRunning !== false;
+				$("blink").checked = config.blink !== false;
 				$("autoReturnSec").value = String(config.autoReturnSec ?? 20);
 				$("dedupe").checked = config.dedupe !== false;
 				$("hideFree").checked = config.hideFree !== false;
@@ -360,6 +366,10 @@
 			};
 			$("showRunning").onchange = () => {
 				config.showRunning = $("showRunning").checked;
+				persist();
+			};
+			$("blink").onchange = () => {
+				config.blink = $("blink").checked;
 				persist();
 			};
 			$("autoReturnSec").onchange = () => {

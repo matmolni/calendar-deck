@@ -31,15 +31,19 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
 
 ## Keys
 
-<img src="docs/images/key-countdown.png" width="1084" alt="Key faces from tomorrow through over an hour, within the hour, within 15 minutes and the last two minutes to a running event">
+<img src="docs/images/key-countdown.png" width="1264" alt="Key faces from tomorrow and over an hour (grey) through within the hour (blue), 30 minutes (yellow), 10 minutes (orange) and the last two minutes (red) to a running event (green)">
 
-- **The figure** is the time until the event: `2h 15m`, `25 min`, a `m:ss`
-  countdown in the last ten minutes, `tomorrow` or `in 3 d` further out. Once an
-  event has started the key says `NOW` and how many minutes are left.
+- **The title** fills the middle of the key, as large as it fits, over up to
+  three lines.
+- **The time left** sits below it: `2h 15m`, `25 min`, a `m:ss` countdown in
+  the last ten minutes, `tomorrow` or `in 3 d` further out. Once an event has
+  started the key says `NOW` and how many minutes are left.
+- **The colour** says how close it is. More than an hour away the key is grey;
+  then blue within the hour, yellow within 30 minutes, orange within 10, and in
+  the last two minutes the whole key turns red. In the last 10 seconds it
+  flashes (you can turn that off). A running event is green.
 - **The ring** fills as the start approaches, then shows how much of a running
-  event has gone. Blue is more than an hour away, amber within the hour,
-  orange within 15 minutes; in the last two minutes the whole key turns red.
-  A running event is green.
+  event has gone.
 - **JOIN** shows when holding the key joins right now; a small camera means
   the event has a meeting link.
 - **Hold** the key (half a second) to join the event's online meeting: Teams,
@@ -80,8 +84,9 @@ for the ones it has no room for.
 - The top line shows the calendar, with `×N` when the same event was on
   several calendars; then the title, the countdown and the start time (or the
   end time, while running), and a bar that fills as the start approaches.
-- The countdown and bar change colour like the keys: blue, amber, orange, red
-  in the last two minutes, green while running. When an event starts the
+- The countdown and bar change colour at the same moments as the keys: blue,
+  amber within 30 minutes, orange within 10, red in the last two minutes,
+  green while running. When an event starts the
   whole strip turns red for two minutes.
 - Long titles scroll.
 - Invitations you have not accepted show *Maybe ·* before the calendar name.
@@ -105,6 +110,8 @@ Each key and dial has its own settings; keys in a row share theirs.
   down to the next event that has not started yet.
 - **Sound.** A system sound when any of your events starts, including ones
   that overlap the event on screen. Events starting together chime once.
+- **Flash the key in the last 10 seconds** (keys only, on by default). Turn off
+  for a key that stays steady red until the event starts.
 
 All-day events are not shown.
 

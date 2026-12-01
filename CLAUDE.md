@@ -112,7 +112,7 @@ they open to install (the README links
 
 Deep links (`open "streamdeck://plugins/message/com.matmolni.calendar-deck/<cmd>"`):
 
-- `fixture=<name>`: `sequence`, `imminent`, `starting`, `running`, `overlap`,
+- `fixture=<name>`: `sequence`, `final` (flashes in 10 s), `imminent`, `starting`, `running`, `overlap`,
   `invites`, `empty`, `stale`, `denied`, `consent`, `probe-error`. Freezes the
   probe until `fixture=live`. Sample events use `SAMPLE_CALENDAR`, so they show
   whatever calendars a key has.

@@ -4,20 +4,40 @@
  * the two renderers can never disagree about when "soon" starts.
  */
 
-export type Urgency = "calm" | "soon" | "near" | "imminent" | "running";
+export type Urgency = "later" | "calm" | "soon" | "near" | "imminent" | "running";
 
 /** Fixed horizon for the urgency curve: a working-day scale. */
 const HORIZON_MS = 4 * 3600 * 1000;
 
-/** > 60 min calm, 15–60 soon, 2–15 near, 0–2 imminent; running once it has started. */
+/**
+ * > 60 min later, 30–60 calm, 10–30 soon, 2–10 near, 0–2 imminent; running
+ * once it has started.
+ */
 export function urgency(msUntil: number, running: boolean): Urgency {
 	if (running) return "running";
 	const mins = msUntil / 60_000;
 	if (mins <= 2) return "imminent";
-	if (mins <= 15) return "near";
-	if (mins <= 60) return "soon";
-	return "calm";
+	if (mins <= 10) return "near";
+	if (mins <= 30) return "soon";
+	if (mins <= 60) return "calm";
+	return "later";
 }
+
+/** The last stretch before a start, in which a key may flash. */
+export const FINAL_MS = 10_000;
+/** Half a flash: on for 250 ms, off for 250 ms, so 2 Hz. */
+export const BLINK_HALF_MS = 250;
+
+/** Whether a flashing key shows its lit phase at `now`; pure, so a render is repeatable. */
+export function blinkLit(now: number): boolean {
+	return Math.floor(now / BLINK_HALF_MS) % 2 === 0;
+}
+
+/**
+ * Times before a start at which an event changes band or starts flashing,
+ * latest first; the key timer wakes on each so a colour changes on time.
+ */
+export const BAND_EDGES_MS = [60 * 60_000, 30 * 60_000, 10 * 60_000, 2 * 60_000, FINAL_MS];
 
 export function clockLabel(epochSeconds: number, tz: string, withWeekday: boolean): string {
 	try {

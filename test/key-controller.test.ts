@@ -388,6 +388,24 @@ test("a filter or sound change on one key goes to its whole row, and the row sta
 	assert.equal(keys.rowSize("k2"), 3);
 });
 
+test("flashing is on by default, and turning it off on one key turns it off for its row", () => {
+	const saved = new Map<string, JsonObject>();
+	const tracked = (column: number, id: string): FakeKey => {
+		const k = key(column);
+		k.setSettings = async (s: JsonObject) => void saved.set(id, s);
+		return k;
+	};
+	keys.add("k1", tracked(0, "k1"), configured);
+	keys.add("k2", tracked(1, "k2"), configured);
+	const blinks = () => keys.describe().map((d) => (d.view.kind === "event" ? d.view.blink === true : null));
+	assert.deepEqual(blinks(), [true, true]);
+
+	keys.updateSettings("k1", { ...configured, blink: false });
+	assert.equal(saved.get("k2")?.blink, false);
+	assert.deepEqual(blinks(), [false, false]);
+	assert.equal(keys.rowSize("k1"), 2, "still one row");
+});
+
 test("calendars changed for one key only are not passed on", () => {
 	const saved = new Map<string, JsonObject>();
 	const [k1, k2] = [key(0), key(1)];

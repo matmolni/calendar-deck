@@ -176,7 +176,8 @@ write(
 		{ view: key(event(24 * 60 + 85, "Planning")), label: "tomorrow" },
 		{ view: key(event(135, "1:1 with Lead")), label: "over an hour" },
 		{ view: key(event(40, "Design Crit")), label: "within the hour" },
-		{ view: key(event(8.5, "Standup")), label: "within 15 min" },
+		{ view: key(event(20, "Retro")), label: "within 30 min" },
+		{ view: key(event(8.5, "Standup")), label: "within 10 min" },
 		{ view: key(event(1.5, "Sprint Review")), label: "last 2 min" },
 		{ view: key(event(-12, "Ops Daily", { minutes: 45 })), label: "running" },
 	]),
@@ -203,7 +204,7 @@ write(
 	"dial",
 	dialRow([
 		{ state: ready([event(130, "1:1 with Lead", { calName: "Work" })]), label: "next event" },
-		{ state: ready([event(8.5, "Sprint Review", { calName: "Team", mergedCount: 8 })]), label: "within 15 min" },
+		{ state: ready([event(8.5, "Sprint Review", { calName: "Team", mergedCount: 8 })]), label: "within 10 min" },
 		{ state: ready([event(-0.5, "Sprint Review", { calName: "Team" })]), label: "just started" },
 		{ state: ready([event(-12, "Ops Daily", { minutes: 45, calName: "Work" })]), label: "running" },
 	]),

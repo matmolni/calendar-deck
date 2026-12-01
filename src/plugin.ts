@@ -139,8 +139,25 @@ function applyFixture(name: string): void {
 				events: [fake(270, "Sprint Review", 8, true), fake(7_200, "1:1 with Lead"), fake(90_000, "Community Meetup")],
 			});
 			break;
+		case "final":
+			// Starts in 20 s: keys flash for its last 10 s, then it runs. The rest
+			// of the row shows the orange, blue and grey bands.
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [
+					fake(20, "Sprint Review", 1, true),
+					fake(480, "Design Crit"),
+					fake(2_700, "1:1 with Lead"),
+					fake(7_200, "Planning"),
+				],
+			});
+			break;
 		case "sequence":
-			// One event per urgency band, for a row of keys: red, amber, calm, tomorrow.
+			// One event per urgency band, for a row of keys: red, yellow, grey, tomorrow.
 			store.injectState({
 				kind: "ready",
 				stale: false,
