@@ -59,11 +59,11 @@ const col = (fb: Record<string, unknown>, key: string): string =>
 
 test("countdown formatting covers every magnitude", () => {
 	assert.equal(formatCountdown(0, true, 0), "NOW");
-	assert.equal(formatCountdown(25_000, false, 0), "in 25 sec");
-	assert.equal(formatCountdown(598_000, false, 0), "in 10 min");
-	assert.equal(formatCountdown(42 * 60_000, false, 0), "in 42 min");
-	assert.equal(formatCountdown(3.34 * 3_600_000, false, 0), "in 3:21 h");
-	assert.equal(formatCountdown(11.08 * 3_600_000, false, 0), "in 11:05 h");
+	assert.equal(formatCountdown(25_000, false, 0), "in 25sec");
+	assert.equal(formatCountdown(598_000, false, 0), "in 10min");
+	assert.equal(formatCountdown(42 * 60_000, false, 0), "in 42min");
+	assert.equal(formatCountdown(3.34 * 3_600_000, false, 0), "in 3:21h");
+	assert.equal(formatCountdown(11.08 * 3_600_000, false, 0), "in 11:05h");
 	assert.equal(formatCountdown(20 * 3_600_000, false, 1), "tomorrow");
 	assert.equal(formatCountdown(96 * 3_600_000, false, 4), "in 4 days");
 });
@@ -355,10 +355,10 @@ test("the tick clears the signal exactly when its window closes", () => {
 });
 
 test("hours carry instead of rendering sixty minutes", () => {
-	assert.equal(formatCountdown(4 * 3_600_000 - 1_000, false, 0), "in 4:00 h");
-	assert.equal(formatCountdown(3.5 * 3_600_000, false, 0), "in 3:30 h");
+	assert.equal(formatCountdown(4 * 3_600_000 - 1_000, false, 0), "in 4:00h");
+	assert.equal(formatCountdown(3.5 * 3_600_000, false, 0), "in 3:30h");
 	for (let ms = 60 * 60_000; ms < 10 * 3_600_000; ms += 7_000) {
-		assert.doesNotMatch(formatCountdown(ms, false, 0), /:60 h$/, `${ms}ms rendered sixty minutes`);
+		assert.doesNotMatch(formatCountdown(ms, false, 0), /:60h$/, `${ms}ms rendered sixty minutes`);
 	}
 });
 

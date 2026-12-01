@@ -42,32 +42,30 @@ function view(startInMin: number, over: Partial<KeyEventView> = {}, ev: Partial<
 /** Every text on the key, in order. */
 const texts = (svg: string): string[] => [...svg.matchAll(/>([^<>]+)</g)].map((m) => m[1]!.trim()).filter(Boolean);
 
-/** The time line at the bottom of the key, as read: "in 25 min". */
+/** The time line at the bottom of the key, as read: "in 25min". */
 const timeLine = (svg: string): string =>
-	[...svg.matchAll(/<text x="[\d.]+" y="127"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]!.trim()).join(" ");
+	[...svg.matchAll(/<text x="[\d.]+" y="127"[^>]*>(.*?)<\/text>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, "").trim()).join(" ");
 
 test("later today: the time left in hours and minutes, the start time, the title", () => {
 	const svg = keySvg(view(135));
 	const t = texts(svg);
-	assert.equal(timeLine(svg), "in 2:15 h");
+	assert.equal(timeLine(svg), "in 2:15h");
 	assert.ok(t.includes("Sprint Review") || (t.includes("Sprint") && t.includes("Review")), t.join("|"));
 });
 
-test("within the hour the figure is the minutes, with grey words around it", () => {
+test("within the hour: 'in' apart, the minutes with their unit against them, words grey", () => {
 	const svg = keySvg(view(25));
-	assert.equal(timeLine(svg), "in 25 min");
-	const parts = [...svg.matchAll(/<text x="([\d.]+)" y="127"[^>]*fill="([^"]+)"[^>]*>([^<]*)</g)];
+	assert.equal(timeLine(svg), "in 25min");
+	const parts = [...svg.matchAll(/<text x="([\d.]+)" y="127"[^>]*fill="([^"]+)"[^>]*>(.*?)<\/text>/g)];
 	assert.deepEqual(
 		parts.map((m) => [m[3], m[2]]),
 		[
 			["in", "#9aa1ab"],
-			["25", "#ffcc00"],
-			["min", "#9aa1ab"],
+			['25<tspan font-size="17" font-weight="600" fill="#9aa1ab">min</tspan>', "#ffcc00"],
 		],
 	);
-	const xs = parts.map((m) => Number(m[1]));
-	assert.ok(xs[1]! - xs[0]! > 15 && xs[2]! - xs[1]! > 25, `each part placed apart, not spaced by characters: ${xs}`);
-	assert.doesNotMatch(svg, /<tspan/, "no tspans: Qt drops the spaces and dx between them");
+	assert.ok(Number(parts[1]![1]) - Number(parts[0]![1]) > 15, "'in' and the figure are placed apart");
+	assert.doesNotMatch(svg, /dx=|> | </, "no spaces or dx for the renderer to drop");
 	assert.match(svg, /#ffcc00/, "yellow: within half an hour");
 });
 
@@ -75,7 +73,7 @@ test("in the final two minutes the whole key turns red and offers JOIN", () => {
 	const svg = keySvg(view(2));
 	assert.match(svg, /<rect width="144" height="144" fill="#f23f43"\/>/);
 	assert.ok(texts(svg).includes("JOIN"));
-	assert.equal(timeLine(svg), "in 2 min");
+	assert.equal(timeLine(svg), "in 2min");
 });
 
 test("JOIN only appears when there is a link to join", () => {
@@ -86,7 +84,7 @@ test("JOIN only appears when there is a link to join", () => {
 test("a running event says NOW and how long is left", () => {
 	const t = texts(keySvg(view(-18)));
 	assert.ok(t.includes("NOW"), t.join("|"));
-	assert.equal(timeLine(keySvg(view(-18))), "12 min left");
+	assert.equal(timeLine(keySvg(view(-18))), "12min left");
 });
 
 test("an event on another day shows the weekday and 'tomorrow'", () => {
@@ -161,21 +159,21 @@ test("the title is the key's largest text and sits above the time left", () => {
 	assert.ok(Number(title[1]) < Number(time[1]), "title above");
 });
 
-test("time labels read 'in <figure> <unit>' at every magnitude, and round up", () => {
+test("time labels read 'in <figure><unit>' at every magnitude, and round up", () => {
 	const until = (ms: number, day = 0) => labelText(untilLabel(ms, day));
-	assert.equal(until(30_000), "in 30 sec");
-	assert.equal(until(4_200), "in 5 sec");
-	assert.equal(until(30_001), "in 1 min", "seconds only in the last half minute");
-	assert.equal(until(40 * 60_000), "in 40 min");
-	assert.equal(until(59 * 60_000 + 1), "in 1:00 h");
-	assert.equal(until(135 * 60_000), "in 2:15 h");
+	assert.equal(until(30_000), "in 30sec");
+	assert.equal(until(4_200), "in 5sec");
+	assert.equal(until(30_001), "in 1min", "seconds only in the last half minute");
+	assert.equal(until(40 * 60_000), "in 40min");
+	assert.equal(until(59 * 60_000 + 1), "in 1:00h");
+	assert.equal(until(135 * 60_000), "in 2:15h");
 	assert.equal(until(20 * 3_600_000, 1), "tomorrow");
-	assert.equal(until(96 * 3_600_000, 4), "in 4 days");
+	assert.equal(until(96 * 3_600_000, 4), "in 4 days", "a whole word keeps its space");
 	const left = (ms: number) => labelText(leftLabel(ms));
-	assert.equal(left(30_000), "1 min left");
-	assert.equal(left(12 * 60_000), "12 min left");
-	assert.equal(left(65 * 60_000), "1:05 h left");
-	assert.equal(left(120 * 60_000), "2:00 h left");
+	assert.equal(left(30_000), "1min left");
+	assert.equal(left(12 * 60_000), "12min left");
+	assert.equal(left(65 * 60_000), "1:05h left");
+	assert.equal(left(120 * 60_000), "2:00h left");
 });
 
 test("the ring fills by real length, not pathLength, so every renderer draws one arc", () => {

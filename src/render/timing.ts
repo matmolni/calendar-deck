@@ -58,13 +58,16 @@ export function clockLabel(epochSeconds: number, tz: string, withWeekday: boolea
 /**
  * A time label in parts, so a key can colour the figure and grey the words:
  * "in" "25" "min", "1:05" "h" "left", or just "tomorrow". Every label reads
- * "in <figure> <unit>" (or "<figure> <unit> left"), whatever the magnitude.
+ * "in <figure><unit>" (or "<figure><unit> left"), whatever the magnitude: the
+ * unit sits against the figure ("in 25min", "in 2:10h"), except a whole word
+ * ("in 3 days"), which is `spaced`.
  */
-export type TimeLabel = { lead?: string; value: string; unit?: string; tail?: string };
+export type TimeLabel = { lead?: string; value: string; unit?: string; spaced?: boolean; tail?: string };
 
 /** The label as one string, for the dial's single-colour cell. */
 export function labelText(label: TimeLabel): string {
-	return [label.lead, label.value, label.unit, label.tail].filter(Boolean).join(" ");
+	const core = label.unit ? `${label.value}${label.spaced ? " " : ""}${label.unit}` : label.value;
+	return [label.lead, core, label.tail].filter(Boolean).join(" ");
 }
 
 /** Seconds are shown only from this close to a start. */
@@ -76,20 +79,20 @@ function hoursMinutes(mins: number): string {
 }
 
 /**
- * Time until a start: "in 30 sec" in the last half minute, "in 25 min" within
- * the hour, "in 2:15 h" later that day, "tomorrow", "in 3 days". Minutes
- * round up, so a label never says less time than is left ("in 0 min").
+ * Time until a start: "in 30sec" in the last half minute, "in 25min" within
+ * the hour, "in 2:15h" later that day, "tomorrow", "in 3 days". Minutes
+ * round up, so a label never says less time than is left ("in 0min").
  */
 export function untilLabel(msUntil: number, dayOffset: number): TimeLabel {
 	if (msUntil <= SECONDS_MS) return { lead: "in", value: String(Math.max(0, Math.ceil(msUntil / 1000))), unit: "sec" };
 	const mins = Math.ceil(msUntil / 60_000);
 	if (mins < 60) return { lead: "in", value: String(mins), unit: "min" };
 	if (dayOffset === 1) return { value: "tomorrow" };
-	if (dayOffset >= 2) return { lead: "in", value: String(dayOffset), unit: "days" };
+	if (dayOffset >= 2) return { lead: "in", value: String(dayOffset), unit: "days", spaced: true };
 	return { lead: "in", value: hoursMinutes(mins), unit: "h" };
 }
 
-/** Time left in a running event: "12 min left", "1:05 h left"; never "0 min". */
+/** Time left in a running event: "12min left", "1:05h left"; never "0min". */
 export function leftLabel(msLeft: number): TimeLabel {
 	const mins = Math.max(1, Math.ceil(msLeft / 60_000));
 	return mins < 60 ? { value: String(mins), unit: "min", tail: "left" } : { value: hoursMinutes(mins), unit: "h", tail: "left" };

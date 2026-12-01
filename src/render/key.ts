@@ -263,34 +263,47 @@ function figure(value: string, color: string, suffix = "", suffixColor = DIM): s
 
 /**
  * The time left, at the bottom: the figure in the band's colour, the words
- * around it ("in", the unit, "left") smaller and grey, as in "in 25 min" or
- * "1:05 h left". The figure shrinks only for the rare label too wide for the
- * gap between the ring's corners.
+ * smaller and grey, as in "in 25min" or "1:05h left". The figure shrinks only
+ * for the rare label too wide for the gap between the ring's corners.
+ *
+ * "in", the figure with its unit, and "left" are separate <text>s, placed by
+ * measured width with a gap between them: Stream Deck's renderer (Qt) drops
+ * spaces at tspan edges and dx on tspans. The unit is a tspan inside the
+ * figure's own text, so nothing is measured between the two.
  */
 function timeLeft(label: TimeLabel, color: string, words = DIM): string {
 	const small = 17;
 	const gap = 4;
+	const grey = `font-size="${small}" font-weight="600" fill="${words}"`;
 	// Bold runs wider than textWidth's weight 600; the figure is heavier still.
 	const wordW = (w: string): number => textWidth(w, small) * 1.05;
-	const words_ = [label.lead, label.unit, label.tail].filter((w): w is string => Boolean(w));
-	const room = 112 - words_.reduce((sum, w) => sum + wordW(w) + gap, 0);
+	const attached = label.unit && !label.spaced ? label.unit : "";
+	const separate = [label.lead, label.spaced ? label.unit : undefined, label.tail].filter((w): w is string => Boolean(w));
+	const room = 112 - wordW(attached) - separate.reduce((sum, w) => sum + wordW(w) + gap, 0);
 	const size = Math.max(18, Math.min(22, Math.floor(room / ((textWidth(label.value, 1) || 1) * 1.1))));
-	// Each part is its own <text>, placed by measured width. Spaces inside or
-	// between tspans, and dx offsets on them, are all dropped by Stream Deck's
-	// renderer (Qt), which ran "in" into the figure.
-	const parts = [
-		label.lead ? { t: label.lead, size: small, weight: 600, fill: words, w: wordW(label.lead) } : null,
-		{ t: label.value, size, weight: 800, fill: color, w: textWidth(label.value, size) * 1.1 },
-		label.unit ? { t: label.unit, size: small, weight: 600, fill: words, w: wordW(label.unit) } : null,
-		label.tail ? { t: label.tail, size: small, weight: 600, fill: words, w: wordW(label.tail) } : null,
-	].filter((p): p is NonNullable<typeof p> => p !== null);
-	// A lone word ("tomorrow") needs no measuring: centre it exactly.
-	if (parts.length === 1) return text(72, 127, parts[0]!.t, parts[0]!.size, parts[0]!.fill, parts[0]!.weight);
+
+	type Part = { body: string; attrs: string; w: number };
+	const word = (w: string): Part => ({ body: esc(w), attrs: grey, w: wordW(w) });
+	const core: Part = {
+		body: esc(label.value) + (attached ? `<tspan ${grey}>${esc(attached)}</tspan>` : ""),
+		attrs: `font-size="${size}" font-weight="800" fill="${color}"`,
+		w: textWidth(label.value, size) * 1.1 + (attached ? wordW(attached) : 0),
+	};
+	const parts: Part[] = [
+		...(label.lead ? [word(label.lead)] : []),
+		core,
+		...(label.spaced && label.unit ? [word(label.unit)] : []),
+		...(label.tail ? [word(label.tail)] : []),
+	];
+	const draw = (p: Part, x: number, anchor: string): string =>
+		`<text x="${x}" y="127" ${FONT} ${p.attrs} text-anchor="${anchor}">${p.body}</text>`;
+	// One part ("tomorrow") needs no measuring: centre it exactly.
+	if (parts.length === 1) return draw(parts[0]!, 72, "middle");
 	const total = parts.reduce((sum, p) => sum + p.w, 0) + gap * (parts.length - 1);
 	let x = 72 - total / 2;
 	return parts
 		.map((p) => {
-			const out = text(Math.round(x * 10) / 10, 127, p.t, p.size, p.fill, p.weight, "start");
+			const out = draw(p, Math.round(x * 10) / 10, "start");
 			x += p.w + gap;
 			return out;
 		})

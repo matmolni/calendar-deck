@@ -35,9 +35,9 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
 
 - **The title** fills the middle of the key, as large as it fits, over up to
   three lines.
-- **The time left** sits below it: `in 2:15 h`, `in 25 min`, `in 30 sec` in
+- **The time left** sits below it: `in 2:15h`, `in 25min`, `in 30sec` in
   the last half minute, `tomorrow` or `in 3 days` further out. Once an event
-  has started the key says `NOW` and how long is left (`12 min left`).
+  has started the key says `NOW` and how long is left (`12min left`).
 - **The colour** says how close it is. More than an hour away the key is grey;
   then blue within the hour, yellow within 30 minutes, orange within 10, and in
   the last two minutes the whole key turns red. In the last 10 seconds it
@@ -84,7 +84,7 @@ for the ones it has no room for.
 - The top line shows the calendar, with `×N` when the same event was on
   several calendars; then the title, the countdown and the start time (or the
   end time, while running), and a bar that fills as the start approaches.
-- The countdown reads like the keys' (`in 25 min`), and it and the bar change
+- The countdown reads like the keys' (`in 25min`), and it and the bar change
   colour at the same moments: grey with an empty bar more than an hour away,
   then blue, amber within 30 minutes, orange within 10, red in the last two
   minutes, flashing red in the last 10 seconds, green while running. When an event starts the

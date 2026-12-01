@@ -488,7 +488,7 @@ export class KeyController {
 			const msUntil = ev.start * 1000 - now;
 			const running = msUntil <= 0 && now < ev.end * 1000;
 			delay = Math.min(delay, running || msUntil <= 10 * 60_000 ? 1_000 : msUntil <= 60 * 60_000 ? 15_000 : 60_000);
-			// On the moment "in 25 min" becomes "in 24 min", not up to a tick later.
+			// On the moment "in 25min" becomes "in 24min", not up to a tick later.
 			const dayOffset = Math.round((ev.dayStart - this.#opts.store.getState().todayStart) / 86_400);
 			delay = Math.min(delay, labelChangeMs(msUntil, running, ev.end * 1000 - now, dayOffset) + 20);
 			if (running) continue;
