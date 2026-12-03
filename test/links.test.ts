@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_CONFIG, type Config } from "../src/calendar/store.js";
-import { pickMeetingLink } from "../src/links.js";
+import { openMeetingLink, pickMeetingLink } from "../src/links.js";
 
 const cfg = (over: Partial<Config> = {}): Config => ({ ...DEFAULT_CONFIG, ...over });
 
@@ -79,4 +79,38 @@ test("attachments and calendar links are rejected", () => {
 test("Google Meet needs its real code shape", () => {
 	assert.ok(pickMeetingLink({ urls: ["https://meet.google.com/abc-defg-hij"], location: "" }, cfg()));
 	assert.equal(pickMeetingLink({ urls: ["https://meet.google.com/landing"], location: "" }, cfg())?.kind, "notes");
+});
+
+test("a Discord channel link opens in the app, not the browser", () => {
+	const voice = "https://discord.com/channels/689451450203635729/994564130528841728";
+	const link = pickMeetingLink({ urls: ["https://wiki.example.com/agenda", voice], location: "" }, cfg());
+	assert.equal(link?.url, "discord://-/channels/689451450203635729/994564130528841728");
+	assert.equal(link?.kind, "join");
+
+	for (const [url, path] of [
+		["https://ptb.discord.com/channels/1/2/", "1/2"],
+		["https://discordapp.com/channels/@me/42", "@me/42"],
+		["https://canary.discord.com/channels/1/2/3?x=y", "1/2/3"],
+	]) {
+		assert.equal(pickMeetingLink({ urls: [url], location: "" }, cfg())?.url, `discord://-/channels/${path}`, url);
+	}
+});
+
+test("Discord links that are not a channel stay https and are not join links", () => {
+	for (const url of ["https://discord.gg/abc123", "https://discord.com/channels/1", "https://discord.com/invite/abc"]) {
+		const link = pickMeetingLink({ urls: [url], location: "" }, cfg());
+		assert.equal(link?.url, url, url);
+		assert.equal(link?.kind, "notes", url);
+	}
+});
+
+test("web links go to Stream Deck, app links to macOS open", async () => {
+	const web: string[] = [];
+	const opened: string[] = [];
+	const openWeb = async (url: string) => void web.push(url);
+	const system = { open: (url: string) => void opened.push(url) };
+	await openMeetingLink("https://meet.google.com/abc-defg-hij", openWeb, system);
+	await openMeetingLink("discord://-/channels/1/2", openWeb, system);
+	assert.deepEqual(web, ["https://meet.google.com/abc-defg-hij"]);
+	assert.deepEqual(opened, ["discord://-/channels/1/2"], "Stream Deck drops non-web schemes as unknown deep links");
 });

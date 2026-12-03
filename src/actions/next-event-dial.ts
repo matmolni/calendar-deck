@@ -23,7 +23,7 @@ import {
 } from "../calendar/store.js";
 import type { Announcer } from "../announce.js";
 import { PRIVACY_PANE, type System } from "../system.js";
-import { pickMeetingLink } from "../links.js";
+import { openMeetingLink, pickMeetingLink } from "../links.js";
 import {
 	buildFeedback,
 	DEFAULT_TITLE_TIMING,
@@ -231,7 +231,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const link = pickMeetingLink(target, inst.cfg);
 		if (link) {
 			streamDeck.logger.info(`opening ${link.kind} link for "${target.title}"`);
-			await streamDeck.system.openUrl(link.url);
+			await openMeetingLink(link.url, (url) => streamDeck.system.openUrl(url), this.#system);
 			return;
 		}
 

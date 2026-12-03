@@ -1,10 +1,43 @@
 import type { Config, RawEvent } from "./calendar/store.js";
+import type { System } from "./system.js";
 
 export type MeetingLink = {
 	url: string;
 	/** Where the link came from, for logging and for the "no link" decision. */
 	kind: "join" | "extra-host" | "location" | "notes" | "room";
 };
+
+/**
+ * A server channel (often a voice channel) or a DM, as Discord's "Copy Link"
+ * gives it. Invites (discord.gg) are left alone: they also invite to the server.
+ */
+const DISCORD_CHANNEL = /^https?:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/channels\/((?:\d+|@me)\/\d+(?:\/\d+)?)\/?(?:[?#].*)?$/i;
+
+/**
+ * Opened as https, a Discord link goes through the browser, which then asks to
+ * hand over to the app. The app's own scheme goes straight to the channel. It
+ * does not join a voice channel: no Discord link can.
+ */
+function appUrl(url: string): string {
+	const discord = DISCORD_CHANNEL.exec(url);
+	if (discord) return `discord://-/channels/${discord[1]}`;
+	return url;
+}
+
+/**
+ * Stream Deck's openUrl takes any non-web scheme for one of its own deep links
+ * and drops it ("Unhandled command: discord://…" in its log), so app links go
+ * through macOS `open`, which hands them to the app that registered the scheme.
+ */
+export function openMeetingLink(
+	url: string,
+	openWeb: (url: string) => Promise<void>,
+	system: Pick<System, "open">,
+): Promise<void> {
+	if (/^https?:\/\//i.test(url)) return openWeb(url);
+	system.open(url);
+	return Promise.resolve();
+}
 
 /** Applied first — these are never a join link. */
 const DENY: RegExp[] = [
@@ -37,6 +70,7 @@ const JOIN: RegExp[] = [
 	/^https?:\/\/[\w.-]*\.?(gotomeeting|gotomeet)\.(com|me)\//i,
 	/^https?:\/\/[\w.-]*\.?(bluejeans\.com|chime\.aws)\//i,
 	/^https?:\/\/app\.livestorm\.co\/[^/]+\/.+/i,
+	DISCORD_CHANNEL,
 ];
 
 /** A bare Jitsi room path with no host, e.g. "/DevDaily". */
@@ -88,7 +122,7 @@ export function pickMeetingLink(ev: Pick<RawEvent, "urls" | "location">, cfg: Co
 		}
 	}
 
-	if (best) return { url: best.url, kind: best.kind };
+	if (best) return { url: appUrl(best.url), kind: best.kind };
 
 	// The bare-room rule: location is just "/DevDaily" and there is no URL
 	// anywhere in the event. One setting turns those into one-press joins.
