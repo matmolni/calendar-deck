@@ -12,7 +12,7 @@ import {
 	type RefreshReason,
 	shapeEvents,
 } from "../calendar/store.js";
-import { pickMeetingLink } from "../links.js";
+import { type MeetingLink, openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
 import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
 import { BAND_EDGES_MS, BLINK_HALF_MS, FINAL_MS, labelChangeMs } from "../render/timing.js";
 import { PRIVACY_PANE, type System } from "../system.js";
@@ -27,7 +27,9 @@ import { assignSlots, groupKey } from "./sequence.js";
  * The hold fires the moment LONG_PRESS_MS passes while the key is still down,
  * as Stream Deck's own actions do; the key-up after it is ignored, a key-up
  * before it is a tap, and a key-up without a key-down (after a profile
- * switch) does nothing.
+ * switch) does nothing. A hold that opened the meeting's app and is kept
+ * down until WEB_HOLD_MS opens it in the browser as well, for when the app
+ * link does not land on the meeting.
  */
 
 /** A key fires its hold once held this long. */
@@ -63,7 +65,7 @@ export type KeyControllerOptions = {
 	store: StoreLike;
 	system: System;
 	announcer: Announcer;
-	/** streamDeck.system.openUrl: the host opens join links. */
+	/** streamDeck.system.openUrl: the host opens web join links. */
 	openUrl(url: string): Promise<void>;
 	log: KeyLog;
 	/** Run the repaint timer; tests call render() instead. */
@@ -71,6 +73,9 @@ export type KeyControllerOptions = {
 };
 
 type Instance = { handle: KeyHandle; cfg: Config };
+
+/** A meeting a hold opened, and where. */
+export type Joined = { link: MeetingLink; via: "app" | "web" };
 
 /**
  * Settings a change to one key passes on to the rest of its row, so editing a
@@ -95,6 +100,10 @@ export class KeyController {
 	readonly #instances = new Map<string, Instance>();
 	/** Hold timers for keys that are down. */
 	readonly #downs = new Map<string, NodeJS.Timeout>();
+	/** Browser timers for keys that are down; cleared by the key-up. */
+	readonly #webHolds = new Map<string, NodeJS.Timeout>();
+	/** The join a key's current press started, for its browser timer. */
+	readonly #joins = new Map<string, Promise<Joined | null>>();
 	readonly #flashes = new Map<string, { flash: KeyFlash; until: number }>();
 	readonly #rendered = new Map<string, string>();
 	#tick?: NodeJS.Timeout;
@@ -126,6 +135,9 @@ export class KeyController {
 	remove(id: string): void {
 		clearTimeout(this.#downs.get(id));
 		this.#downs.delete(id);
+		clearTimeout(this.#webHolds.get(id));
+		this.#webHolds.delete(id);
+		this.#joins.delete(id);
 		this.#flashes.delete(id);
 		this.#rendered.delete(id);
 		if (!this.#instances.delete(id)) return;
@@ -163,21 +175,35 @@ export class KeyController {
 		this.render();
 	}
 
-	/** Every key can be held, so key-down only starts the hold timer. */
+	/** Every key can be held, so key-down only starts the hold timers. */
 	keyDown(id: string): void {
 		if (!this.#instances.has(id)) return;
 		clearTimeout(this.#downs.get(id));
+		clearTimeout(this.#webHolds.get(id));
+		this.#joins.delete(id);
 		this.#downs.set(
 			id,
 			setTimeout(() => {
 				this.#downs.delete(id);
-				if (this.#instances.has(id)) void this.hold(id);
+				if (this.#instances.has(id)) this.#joins.set(id, this.hold(id));
 			}, LONG_PRESS_MS),
+		);
+		this.#webHolds.set(
+			id,
+			setTimeout(() => {
+				this.#webHolds.delete(id);
+				// The join may still be re-reading the calendar: wait for it.
+				void this.#joins.get(id)?.then((joined) => {
+					if (joined?.via === "app" && this.#instances.has(id)) void this.#openInBrowser(id, joined.link);
+				});
+			}, WEB_HOLD_MS),
 		);
 	}
 
 	/** A key-up before the hold fired is a tap; any other key-up does nothing. */
 	keyUp(id: string): void {
+		clearTimeout(this.#webHolds.get(id));
+		this.#webHolds.delete(id);
 		const timer = this.#downs.get(id);
 		if (timer === undefined) return;
 		clearTimeout(timer);
@@ -189,12 +215,13 @@ export class KeyController {
 	tap(_id: string): void {}
 
 	/**
-	 * Join the online meeting of the event this key shows. Without access, the hold asks for it
-	 * (or opens Privacy settings once denied); with nothing to join, it says so.
+	 * Join the online meeting of the event this key shows, in its app when there is one.
+	 * Without access, the hold asks for it (or opens Privacy settings once denied); with
+	 * nothing to join, it says so. Resolves to the join, if one was opened.
 	 */
-	async hold(id: string): Promise<void> {
+	async hold(id: string): Promise<Joined | null> {
 		const inst = this.#instances.get(id);
-		if (!inst) return;
+		if (!inst) return null;
 		const { store, system, log } = this.#opts;
 		const state = store.getState();
 
@@ -202,15 +229,15 @@ export class KeyController {
 			case "needs-consent": {
 				const status = await store.requestAccess();
 				if (status === 3) for (const key of this.#instances.keys()) await this.ensureDefaultSelection(key);
-				return;
+				return null;
 			}
 			case "denied":
 				system.open(PRIVACY_PANE);
 				this.#flash(id, { text: "SETTINGS", ok: true });
-				return;
+				return null;
 			case "booting":
 			case "requesting":
-				return;
+				return null;
 		}
 
 		const shown = this.#eventFor(id);
@@ -221,7 +248,7 @@ export class KeyController {
 			} else {
 				this.#flash(id, { text: "NOTHING", ok: false });
 			}
-			return;
+			return null;
 		}
 
 		// Staleness only does harm here: opening a cancelled meeting's room. Fail
@@ -236,19 +263,31 @@ export class KeyController {
 		const target = this.#visibleEvents(inst).find((e) => e.id === shown.id) ?? this.#eventFor(id);
 		if (!target) {
 			this.#flash(id, { text: "CANCELLED", ok: false });
-			return;
+			return null;
 		}
 
 		const link = pickMeetingLink(target, inst.cfg);
 		if (link) {
-			log.info(`joining "${target.title}" (${link.kind} link)`);
 			this.#flash(id, { text: "JOINING", ok: true });
-			await this.#opts.openUrl(link.url).catch((err) => log.error(`open ${link.url} failed: ${err}`));
-			return;
+			const via = await openMeetingLink(link, { web: this.#opts.openUrl, app: system.openApp }).catch((err) => {
+				log.error(`open ${link.url} failed: ${err}`);
+				return null;
+			});
+			if (!via) return null;
+			log.info(`joining "${target.title}" (${link.kind} link, in the ${via === "app" ? "app" : "browser"})`);
+			return { link, via };
 		}
 		log.info(`no meeting link for "${target.title}" — opening Calendar`);
 		this.#flash(id, { text: "NO LINK", ok: false });
 		system.openCalendar();
+		return null;
+	}
+
+	/** The long hold: the meeting went to its app, the person wants the browser. */
+	async #openInBrowser(id: string, link: MeetingLink): Promise<void> {
+		this.#opts.log.info(`held on: opening ${link.url} in the browser`);
+		this.#flash(id, { text: "BROWSER", ok: true });
+		await this.#opts.openUrl(link.url).catch((err) => this.#opts.log.error(`open ${link.url} failed: ${err}`));
 	}
 
 	/**

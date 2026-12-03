@@ -4,6 +4,7 @@ import type { JsonObject } from "@elgato/utils";
 import { Announcer } from "../src/announce.js";
 import type { AuthStatus, CalendarState, MergedEvent } from "../src/calendar/store.js";
 import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike } from "../src/keys/controller.js";
+import { WEB_HOLD_MS } from "../src/links.js";
 import { svgOf } from "../src/lib/svg.js";
 import type { System } from "../src/system.js";
 
@@ -88,6 +89,9 @@ let played: string[];
 let opened: string[];
 let calendarOpened: number;
 let privacy: string[];
+/** App links the keys tried, and whether the fake Mac has the app. */
+let apps: string[];
+let appInstalled: boolean;
 let keys: KeyController;
 
 beforeEach(() => {
@@ -97,8 +101,14 @@ beforeEach(() => {
 	played = [];
 	calendarOpened = 0;
 	privacy = [];
+	apps = [];
+	appInstalled = false;
 	const system: System = {
 		open: (t) => privacy.push(t),
+		openApp: async (url) => {
+			apps.push(url);
+			return appInstalled;
+		},
 		openCalendar: () => calendarOpened++,
 		play: (name) => played.push(name),
 	};
@@ -158,6 +168,50 @@ test("a hold joins the meeting the moment it is long enough, before the key is l
 	keys.keyUp("k");
 	await settle();
 	assert.deepEqual(opened, [TEAMS], "the key-up after a hold does nothing");
+});
+
+test("a hold opens the meeting in its app when installed, and the browser only if held on", async () => {
+	appInstalled = true;
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	assert.deepEqual(apps, [TEAMS.replace("https://teams.microsoft.com", "msteams:")]);
+	assert.deepEqual(opened, [], "the app took it");
+	assert.match(k.last(), />JOINING</);
+	mock.timers.tick(WEB_HOLD_MS - LONG_PRESS_MS - 1);
+	await settle();
+	assert.deepEqual(opened, []);
+	mock.timers.tick(1);
+	await settle();
+	assert.deepEqual(opened, [TEAMS], "held on: the browser as well");
+	assert.match(k.last(), />BROWSER</);
+});
+
+test("letting go before the long hold keeps the meeting in the app", async () => {
+	appInstalled = true;
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyDown("k");
+	mock.timers.tick(LONG_PRESS_MS);
+	await settle();
+	keys.keyUp("k");
+	mock.timers.tick(WEB_HOLD_MS);
+	await settle();
+	assert.equal(apps.length, 1);
+	assert.deepEqual(opened, []);
+});
+
+test("without the app, the hold opens the browser once, however long it lasts", async () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	keys.keyDown("k");
+	mock.timers.tick(WEB_HOLD_MS * 2);
+	await settle();
+	assert.equal(apps.length, 1, "the app was tried");
+	assert.deepEqual(opened, [TEAMS]);
+	assert.match(k.last(), />JOINING</);
 });
 
 test("a tap does nothing: it is reserved for a later action", async () => {

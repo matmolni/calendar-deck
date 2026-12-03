@@ -47,9 +47,11 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
 - **JOIN** shows when holding the key joins right now; a small camera means
   the event has a meeting link.
 - **Hold** the key (half a second) to join the event's online meeting: Teams,
-  Zoom, Meet, Webex and other links are recognised. An event without a link
-  opens Calendar. A **tap** does nothing, on purpose: it is kept free for a
-  later feature.
+  Zoom, Meet, Webex, Discord channels and other links are recognised. Teams,
+  Zoom and Discord open straight in their app when it is installed, otherwise
+  in the browser; keep holding (2 seconds) to open the meeting in the browser
+  as well. An event without a link opens Calendar. A **tap** does nothing, on
+  purpose: it is kept free for a later feature.
 
 **Rows of keys.** Put several Next Event keys next to each other and they
 count off your calendar: the first shows the next (or current) event, the
@@ -80,7 +82,8 @@ for the ones it has no room for.
 
 - **Rotate** to browse the upcoming events; after 20 seconds (adjustable)
   the display returns to the next one. **Press** to join the online meeting of
-  the event shown.
+  the event shown, in its app when there is one; press for 2 seconds to join
+  in the browser instead.
 - The top line shows the calendar, with `×N` when the same event was on
   several calendars; then the title, the countdown and the start time (or the
   end time, while running), and a bar that fills as the start approaches.

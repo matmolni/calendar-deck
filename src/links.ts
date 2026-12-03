@@ -1,8 +1,10 @@
 import type { Config, RawEvent } from "./calendar/store.js";
-import type { System } from "./system.js";
 
 export type MeetingLink = {
+	/** The web link: what was picked, and what the browser opens. */
 	url: string;
+	/** The same meeting in its desktop app, for services that have one. */
+	appUrl?: string;
 	/** Where the link came from, for logging and for the "no link" decision. */
 	kind: "join" | "extra-host" | "location" | "notes" | "room";
 };
@@ -13,30 +15,59 @@ export type MeetingLink = {
  */
 const DISCORD_CHANNEL = /^https?:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/channels\/((?:\d+|@me)\/\d+(?:\/\d+)?)\/?(?:[?#].*)?$/i;
 
+/** A meeting by its numeric ID. Personal links (/my/name) have no app form. */
+const ZOOM_MEETING = /^https?:\/\/([\w.-]*zoom\.(?:us|com))\/j\/(\d{9,12})\/?(\?[^#]*)?(?:#.*)?$/i;
+
+const TEAMS_MEETING = /^https?:\/\/teams\.microsoft\.com(\/(?:l\/meetup-join|meet)\/.+)$/i;
+
 /**
- * Opened as https, a Discord link goes through the browser, which then asks to
- * hand over to the app. The app's own scheme goes straight to the channel. It
- * does not join a voice channel: no Discord link can.
+ * Opened as https, a meeting link goes through the browser, which then asks to
+ * hand over to the app. The app's own scheme goes straight to the meeting. None
+ * of these joins by itself: Discord shows the channel, Zoom and Teams their
+ * join screen as they would from the browser.
+ *
+ * - Discord: what discord.com's own "Open in app" opens; undocumented.
+ *   Tried on a real voice channel.
+ * - Zoom: Zoom's Client URL Schemes (confno required, pwd when there is one).
+ *   Not yet tried on a real meeting.
+ * - Teams: Microsoft's msteams: handler takes the path after the host
+ *   (never "msteams:https://…"); a meeting join is not spelled out there.
+ *   Tried on a real /meet/ link; /l/meetup-join/ not yet.
  */
-function appUrl(url: string): string {
+function appUrl(url: string): string | undefined {
 	const discord = DISCORD_CHANNEL.exec(url);
 	if (discord) return `discord://-/channels/${discord[1]}`;
-	return url;
+	const zoom = ZOOM_MEETING.exec(url);
+	if (zoom) {
+		const pwd = new URLSearchParams(zoom[3] ?? "").get("pwd");
+		return `zoommtg://${zoom[1]!.toLowerCase()}/join?action=join&confno=${zoom[2]}${pwd ? `&pwd=${encodeURIComponent(pwd)}` : ""}`;
+	}
+	const teams = TEAMS_MEETING.exec(url);
+	if (teams) return `msteams:${teams[1]}`;
+	return undefined;
 }
 
 /**
- * Stream Deck's openUrl takes any non-web scheme for one of its own deep links
- * and drops it ("Unhandled command: discord://…" in its log), so app links go
- * through macOS `open`, which hands them to the app that registered the scheme.
+ * Held this long, a join goes to the browser: a key opens the app first and
+ * the browser too once reached, a dial released after it skips the app.
  */
-export function openMeetingLink(
-	url: string,
-	openWeb: (url: string) => Promise<void>,
-	system: Pick<System, "open">,
-): Promise<void> {
-	if (/^https?:\/\//i.test(url)) return openWeb(url);
-	system.open(url);
-	return Promise.resolve();
+export const WEB_HOLD_MS = 2_000;
+
+export type Openers = {
+	/** Stream Deck's openUrl: it drops non-web schemes as unknown deep links of its own. */
+	web(url: string): Promise<void>;
+	/** macOS open: false when no installed app handles the scheme. */
+	app(url: string): Promise<boolean>;
+};
+
+/**
+ * The app when the service has one and it is installed, else the browser.
+ * `web` skips the app: the long hold that asks for the browser.
+ */
+export async function openMeetingLink(link: MeetingLink, open: Openers, web = false): Promise<"app" | "web"> {
+	if (link.appUrl && !web && (await open.app(link.appUrl))) return "app";
+	await open.web(link.url);
+	return "web";
 }
 
 /** Applied first — these are never a join link. */
@@ -122,7 +153,10 @@ export function pickMeetingLink(ev: Pick<RawEvent, "urls" | "location">, cfg: Co
 		}
 	}
 
-	if (best) return { url: appUrl(best.url), kind: best.kind };
+	if (best) {
+		const app = appUrl(best.url);
+		return app ? { url: best.url, appUrl: app, kind: best.kind } : { url: best.url, kind: best.kind };
+	}
 
 	// The bare-room rule: location is just "/DevDaily" and there is no URL
 	// anywhere in the event. One setting turns those into one-press joins.

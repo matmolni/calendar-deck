@@ -15,6 +15,11 @@ type Log = { error(message: string, ...rest: unknown[]): unknown; info(message: 
 
 export type System = {
 	open(target: string): void;
+	/**
+	 * Open an app link (discord:, zoommtg:, msteams:). False when it could not
+	 * be opened, which for these means no installed app handles the scheme.
+	 */
+	openApp(url: string): Promise<boolean>;
 	openCalendar(): void;
 	play(soundName: string): void;
 };
@@ -31,6 +36,20 @@ export function macSystem(log: Log): System {
 	};
 	return {
 		open: (target) => run("/usr/bin/open", [target]),
+		openApp: (url) => {
+			// The sandbox acts as if every app were installed, so e2e can hold past
+			// the app open to the browser one.
+			if (SANDBOX) {
+				log.info(`sandbox: not opening ${url}`);
+				return Promise.resolve(true);
+			}
+			return new Promise((resolve) => {
+				execFile("/usr/bin/open", [url], (err) => {
+					if (err) log.info(`no app opened ${url}: ${err.message.trim()}`);
+					resolve(!err);
+				});
+			});
+		},
 		openCalendar: () => run("/usr/bin/open", ["-a", "Calendar"]),
 		play: (name) => {
 			// The name comes from settings and becomes a process argument: keep it a bare file name.

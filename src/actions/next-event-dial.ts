@@ -23,7 +23,7 @@ import {
 } from "../calendar/store.js";
 import type { Announcer } from "../announce.js";
 import { PRIVACY_PANE, type System } from "../system.js";
-import { openMeetingLink, pickMeetingLink } from "../links.js";
+import { openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
 import {
 	buildFeedback,
 	DEFAULT_TITLE_TIMING,
@@ -74,6 +74,8 @@ export class NextEventDial extends SingletonAction<Settings> {
 	/** ONE timer for the whole class, not one per instance. */
 	#tick?: NodeJS.Timeout;
 	#lastPressAt = 0;
+	/** When each dial was pressed down, to tell a long press on release. */
+	readonly #dialDownAt = new Map<string, number>();
 	/** Tunable at runtime via the `scroll=` deep link; see README. */
 	#titleTiming: TitleTiming = { ...DEFAULT_TITLE_TIMING };
 	readonly #system: System;
@@ -184,13 +186,17 @@ export class NextEventDial extends SingletonAction<Settings> {
 		this.#renderOne(inst);
 	}
 
-	override onDialDown(_ev: DialDownEvent<Settings>): void {
-		// Intentionally empty: acting on release keeps press-and-rotate and
-		// long-press available as future gestures.
+	override onDialDown(ev: DialDownEvent<Settings>): void {
+		// Acting on release keeps press-and-rotate available as a future gesture,
+		// and lets a long press (WEB_HOLD_MS) choose the browser before anything opens.
+		this.#dialDownAt.set(ev.action.id, Date.now());
 	}
 
 	override async onDialUp(ev: DialUpEvent<Settings>): Promise<void> {
 		const now = Date.now();
+		const downAt = this.#dialDownAt.get(ev.action.id);
+		this.#dialDownAt.delete(ev.action.id);
+		const inBrowser = downAt !== undefined && now - downAt >= WEB_HOLD_MS;
 		if (now - this.#lastPressAt < PRESS_DEBOUNCE_MS) return;
 		this.#lastPressAt = now;
 
@@ -230,8 +236,12 @@ export class NextEventDial extends SingletonAction<Settings> {
 
 		const link = pickMeetingLink(target, inst.cfg);
 		if (link) {
-			streamDeck.logger.info(`opening ${link.kind} link for "${target.title}"`);
-			await openMeetingLink(link.url, (url) => streamDeck.system.openUrl(url), this.#system);
+			const via = await openMeetingLink(
+				link,
+				{ web: (url) => streamDeck.system.openUrl(url), app: (url) => this.#system.openApp(url) },
+				inBrowser,
+			);
+			streamDeck.logger.info(`opened ${link.kind} link for "${target.title}" in the ${via === "app" ? "app" : "browser"}`);
 			return;
 		}
 

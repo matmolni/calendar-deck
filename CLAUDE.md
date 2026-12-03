@@ -62,7 +62,15 @@ they open to install (the README links
   (librsvg ignores it too; the ring uses `RING_LENGTH`); translucency only as
   `stroke-opacity`/`fill-opacity`, never 8-digit hex, which Qt reads as #AARRGGBB.
 - Gestures: a hold (`LONG_PRESS_MS`) joins and fires on key-down; a tap is
-  reserved and must stay a no-op until an action is agreed for it.
+  reserved and must stay a no-op until an action is agreed for it. Held on to
+  `WEB_HOLD_MS`, a join that went to the app opens in the browser too; the
+  dial acts on release, so a press that long skips the app.
+- App links (`appUrl()` in `src/links.ts`) open through `system.openApp`
+  (macOS `open`), never `streamDeck.system.openUrl`: Stream Deck drops
+  non-web schemes as unknown deep links of its own. `open` failing means the
+  app is missing, and the join falls back to the web link. A wrong format
+  opens the app without failing: `appUrl()` notes which formats were tried
+  on a real meeting; the 2-second hold is the way out for the rest.
 - The key controller (`src/keys/controller.ts`) owns key state and drawing;
   `src/actions/next-event-key.ts` only forwards events.
 - Side effects on the Mac go through `src/system.ts`; calendar reads through

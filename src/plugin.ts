@@ -5,7 +5,6 @@ import { NextEventKey } from "./actions/next-event-key.js";
 import { Announcer } from "./announce.js";
 import { CalendarStore, type MergedEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
 import { KeyController } from "./keys/controller.js";
-import { openMeetingLink } from "./links.js";
 import { macSystem } from "./system.js";
 
 streamDeck.logger.setLevel("debug");
@@ -27,7 +26,7 @@ const keys = new KeyController({
 	store,
 	system,
 	announcer,
-	openUrl: (url) => openMeetingLink(url, (web) => streamDeck.system.openUrl(web), system),
+	openUrl: (url) => streamDeck.system.openUrl(url),
 	log: streamDeck.logger,
 });
 streamDeck.actions.registerAction(new NextEventKey(keys, store, system));

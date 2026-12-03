@@ -81,10 +81,11 @@ test("Google Meet needs its real code shape", () => {
 	assert.equal(pickMeetingLink({ urls: ["https://meet.google.com/landing"], location: "" }, cfg())?.kind, "notes");
 });
 
-test("a Discord channel link opens in the app, not the browser", () => {
+test("a Discord channel link has an app link beside its web one", () => {
 	const voice = "https://discord.com/channels/689451450203635729/994564130528841728";
 	const link = pickMeetingLink({ urls: ["https://wiki.example.com/agenda", voice], location: "" }, cfg());
-	assert.equal(link?.url, "discord://-/channels/689451450203635729/994564130528841728");
+	assert.equal(link?.url, voice, "the web link stays the link, for the browser");
+	assert.equal(link?.appUrl, "discord://-/channels/689451450203635729/994564130528841728");
 	assert.equal(link?.kind, "join");
 
 	for (const [url, path] of [
@@ -92,25 +93,54 @@ test("a Discord channel link opens in the app, not the browser", () => {
 		["https://discordapp.com/channels/@me/42", "@me/42"],
 		["https://canary.discord.com/channels/1/2/3?x=y", "1/2/3"],
 	]) {
-		assert.equal(pickMeetingLink({ urls: [url], location: "" }, cfg())?.url, `discord://-/channels/${path}`, url);
+		assert.equal(pickMeetingLink({ urls: [url], location: "" }, cfg())?.appUrl, `discord://-/channels/${path}`, url);
 	}
 });
 
-test("Discord links that are not a channel stay https and are not join links", () => {
+test("Discord links that are not a channel are not join links and have no app link", () => {
 	for (const url of ["https://discord.gg/abc123", "https://discord.com/channels/1", "https://discord.com/invite/abc"]) {
 		const link = pickMeetingLink({ urls: [url], location: "" }, cfg());
 		assert.equal(link?.url, url, url);
+		assert.equal(link?.appUrl, undefined, url);
 		assert.equal(link?.kind, "notes", url);
 	}
 });
 
-test("web links go to Stream Deck, app links to macOS open", async () => {
+test("a Zoom meeting by number opens in Zoom with its passcode, on its own host", () => {
+	const appOf = (url: string) => pickMeetingLink({ urls: [url], location: "" }, cfg())?.appUrl;
+	assert.equal(
+		appOf("https://us02web.zoom.us/j/85012345678?pwd=aBc.1-xYz&from=addon"),
+		"zoommtg://us02web.zoom.us/join?action=join&confno=85012345678&pwd=aBc.1-xYz",
+	);
+	assert.equal(appOf("https://zoom.us/j/123456789"), "zoommtg://zoom.us/join?action=join&confno=123456789");
+	assert.equal(appOf("https://acme.zoom.us/my/jane"), undefined, "personal links have no app form");
+	assert.equal(appOf("https://acme.zoom.us/w/85012345678?tk=abc"), undefined, "webinars carry a token the scheme does not take");
+});
+
+test("a Teams meeting opens in Teams by its path, never by prefixing the https link", () => {
+	const appOf = (url: string) => pickMeetingLink({ urls: [url], location: "" }, cfg())?.appUrl;
+	assert.equal(
+		appOf("https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%7d"),
+		"msteams:/l/meetup-join/19%3ameeting_abc%40thread.v2/0?context=%7b%22Tid%22%7d",
+	);
+	assert.equal(appOf("https://teams.microsoft.com/meet/370513034882643?p=IY58Us"), "msteams:/meet/370513034882643?p=IY58Us");
+	assert.equal(appOf("https://teams.live.com/meet/9876"), undefined, "Teams personal is left to the browser");
+});
+
+test("a meeting with no app link, or no app for it, opens in the browser", async () => {
 	const web: string[] = [];
-	const opened: string[] = [];
-	const openWeb = async (url: string) => void web.push(url);
-	const system = { open: (url: string) => void opened.push(url) };
-	await openMeetingLink("https://meet.google.com/abc-defg-hij", openWeb, system);
-	await openMeetingLink("discord://-/channels/1/2", openWeb, system);
-	assert.deepEqual(web, ["https://meet.google.com/abc-defg-hij"]);
-	assert.deepEqual(opened, ["discord://-/channels/1/2"], "Stream Deck drops non-web schemes as unknown deep links");
+	const apps: string[] = [];
+	const open = (installed: boolean) => ({
+		web: async (url: string) => void web.push(url),
+		app: async (url: string) => (apps.push(url), installed),
+	});
+	const meet = { url: "https://meet.google.com/abc-defg-hij", kind: "join" as const };
+	const discord = { url: "https://discord.com/channels/1/2", appUrl: "discord://-/channels/1/2", kind: "join" as const };
+
+	assert.equal(await openMeetingLink(meet, open(true)), "web");
+	assert.equal(await openMeetingLink(discord, open(true)), "app");
+	assert.equal(await openMeetingLink(discord, open(false)), "web", "not installed: the browser");
+	assert.equal(await openMeetingLink(discord, open(true), true), "web", "asked for the browser: the app is not tried");
+	assert.deepEqual(apps, ["discord://-/channels/1/2", "discord://-/channels/1/2"]);
+	assert.deepEqual(web, ["https://meet.google.com/abc-defg-hij", "https://discord.com/channels/1/2", "https://discord.com/channels/1/2"]);
 });

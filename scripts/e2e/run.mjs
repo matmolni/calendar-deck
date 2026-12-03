@@ -174,14 +174,24 @@ try {
 		await sleep(700);
 		check("a tap opens nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
 
+		// The sandbox acts as if the Teams app were installed: a hold opens it
+		// there (logged, not run), and the browser only when held on.
 		await host.press("k2", 1200);
-		await host.waitFor(() => openUrls().length > before, 3000, "openUrl");
-		const sent = openUrls().at(-1);
-		check("holding opens the meeting link through Stream Deck", /teams\.microsoft\.com\/l\/meetup-join/.test(sent?.msg.payload?.url ?? ""), sent?.msg.payload?.url);
-		const released = host.log.filter((e) => e.dir === "out" && e.msg.event === "keyUp" && e.msg.context === "k2").at(-1);
-		check("the hold fires before the key is let go", sent && released && sent.t < released.t, `open at ${sent?.t} ms, key-up at ${released?.t} ms`);
+		await host.waitFor(() => shows("k2", ["JOINING"]), 3000, "JOINING");
 		check("the key confirms with JOINING", shows("k2", ["JOINING"]));
 		board("04-joining", "hold on the first key");
+		await sleep(300);
+		check("a hold with the app installed leaves the browser alone", openUrls().length === before, `${openUrls().length - before} openUrl`);
+
+		await sleep(1600); // the JOINING flash runs out
+		await host.press("k2", 2600);
+		await host.waitFor(() => openUrls().length > before, 3000, "openUrl");
+		const sent = openUrls().at(-1);
+		check("holding on opens the meeting in the browser, through Stream Deck", /^https:\/\/teams\.microsoft\.com\/l\/meetup-join/.test(sent?.msg.payload?.url ?? ""), sent?.msg.payload?.url);
+		const released = host.log.filter((e) => e.dir === "out" && e.msg.event === "keyUp" && e.msg.context === "k2").at(-1);
+		check("the browser opens before the key is let go", sent && released && sent.t < released.t, `open at ${sent?.t} ms, key-up at ${released?.t} ms`);
+		check("the key says BROWSER", shows("k2", ["BROWSER"]));
+		board("04b-browser", "long hold on the first key");
 
 		const n = openUrls().length;
 		await host.press("k3", 900);
