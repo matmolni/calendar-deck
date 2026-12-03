@@ -3,6 +3,20 @@
 What changed in each CalendarDeck release, for the people using it. Each
 section is published as that version's release notes on GitHub.
 
+## 0.3.0
+
+Join meetings straight in their app, and Discord channels as meeting links.
+
+- **Teams, Zoom and Discord open in their app** when it is installed, without
+  a browser tab and an "Open in app?" prompt first. Without the app, the
+  meeting opens in the browser as before.
+- **Keep holding the key for 2 seconds** to open the meeting in the browser
+  as well, for when you would rather join there or the app does not land on
+  the meeting. On the dial, press for 2 seconds to join in the browser.
+- **Discord channel links** (`discord.com/channels/…`, as *Copy Link* gives
+  them) are recognised as meeting links. Discord shows the channel; joining
+  a voice channel is still a click in Discord.
+
 ## 0.2.0
 
 A clearer key face, and colours that tell you at a glance how close an event is.
