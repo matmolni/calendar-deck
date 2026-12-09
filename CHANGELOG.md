@@ -3,6 +3,29 @@
 What changed in each CalendarDeck release, for the people using it. Each
 section is published as that version's release notes on GitHub.
 
+## 0.4.0
+
+Tap a key, or the dial's touch strip, to open your calendar.
+
+- **Tap a key to open your calendar app**: the one chosen as *Default
+  calendar app* in Calendar's settings, which is Calendar unless you changed
+  it. Calendar opens on the event the key shows, with its details. For a
+  repeating event that only works when that one occurrence was changed on its
+  own; otherwise Calendar just opens.
+- **Choose what a tap opens** under *Tap* in a key's or dial's settings:
+  your calendar app, another app (calendar apps are listed first, and
+  *Other…* picks any app on your Mac), a web page such as your calendar on
+  the web, or nothing.
+- **Tap the dial's touch strip** on Stream Deck + to do the same for the
+  event the dial shows, including one you have rotated to.
+- **Holding a key or pressing the dial on an event without a meeting link**
+  now only says there is no link, instead of opening Calendar. A tap is the
+  way to open it.
+- **The countdown ring and the dial's bar fill evenly over the last hour**,
+  like a minute hand: empty an hour before, a quarter full at 45 minutes,
+  half at 30, full at the start. Before, they were already half full an hour
+  out.
+
 ## 0.3.0
 
 Join meetings straight in their app, and Discord channels as meeting links.
