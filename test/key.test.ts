@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MergedEvent } from "../src/calendar/store.js";
-import { fitTitle, type KeyEventView, keySvg, type KeyView } from "../src/render/key.js";
+import { fitTitle, type KeyEventView, keySvg, type KeyView, RING_LENGTH } from "../src/render/key.js";
 import { labelText, leftLabel, untilLabel, urgency } from "../src/render/timing.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
@@ -182,6 +182,13 @@ test("the ring fills by real length, not pathLength, so every renderer draws one
 	const m = /stroke-dasharray="([\d.]+) ([\d.]+)"/.exec(svg);
 	assert.ok(m, "a dashed ring");
 	assert.ok(Number(m[2]) >= Number(m[1]), "the gap is at least the whole ring: one dash, never a repeat");
+});
+
+test("the ring's arc ends where a minute hand would point over the last hour", () => {
+	const dash = (mins: number) => Number(/stroke-dasharray="([\d.]+)/.exec(keySvg(view(mins)))![1]) / RING_LENGTH;
+	assert.ok(Math.abs(dash(45) - 0.25) < 0.005, "3 o'clock at 45 min");
+	assert.ok(Math.abs(dash(30) - 0.5) < 0.005, "6 o'clock at 30 min");
+	assert.ok(Math.abs(dash(5) - 11 / 12) < 0.01, "11 o'clock at 5 min, in the orange band too");
 });
 
 test("an unanswered or maybe invitation is striped; an accepted one is not", () => {

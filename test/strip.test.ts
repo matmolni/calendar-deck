@@ -79,20 +79,30 @@ test("countdown never exceeds the width of the left cell", () => {
 	}
 });
 
-test("urgency curve is continuous, monotone and never empty-looking", () => {
+test("before a start the fill sweeps linearly over the last hour, like a minute hand", () => {
 	const at = (mins: number) => urgencyFill(mins * 60_000, false, 0, 0, NOW);
-	assert.equal(Math.round(at(60)), 50, "half full at one hour");
-	assert.equal(Math.round(at(15)), 75, "three quarters at a quarter hour");
-	assert.equal(Math.round(at(240)), 3, "a visible nub at the horizon");
-	assert.equal(Math.round(at(600)), 3, "clamped beyond the horizon");
-	assert.equal(Math.round(at(0)), 100);
+	assert.equal(at(60), 0, "empty at one hour");
+	assert.equal(at(600), 0, "and beyond it");
+	assert.equal(at(45), 25, "3 o'clock at 45 min");
+	assert.equal(at(30), 50, "6 o'clock at 30 min");
+	assert.equal(at(15), 75, "9 o'clock at 15 min");
+	assert.equal(at(0), 100);
+	// Equal time, equal travel: no band changes the rate.
+	for (let m = 60; m > 0; m--) assert.ok(Math.abs(at(m - 1) - at(m) - 100 / 60) < 1e-9, `rate changed at ${m} min`);
+});
 
-	let prev = -1;
-	for (let m = 300; m >= 0; m--) {
-		const v = at(m);
-		assert.ok(v >= prev - 1e-9, `fill dipped at ${m} min`);
-		prev = v;
-	}
+test("the dial's bar fills on the same one-hour sweep as the keys' ring, whatever its colour", () => {
+	const bar = (mins: number) => Number((buildFeedback(state([ev(mins * 60)]), 0, NOW).urgency as { value: number }).value);
+	assert.equal(bar(130), 0, "empty beyond the hour");
+	assert.equal(bar(60), 0, "empty at one hour");
+	assert.equal(bar(45), 25, "a quarter at 45 min (blue)");
+	assert.equal(bar(30), 50, "half at 30 min (yellow)");
+	assert.equal(bar(15), 75, "three quarters at 15 min (yellow)");
+	assert.equal(bar(6), 90, "orange band, same rate");
+	assert.equal(bar(1), 98, "red band, same rate");
+	const stale = (mins: number) =>
+		Number((buildFeedback(state([ev(mins * 60)], { stale: true }), 0, NOW).urgency as { value: number }).value);
+	assert.equal(stale(30), 50, "a stale read greys the bar but keeps its position");
 });
 
 test("a running event switches the bar to elapsed progress", () => {
@@ -277,11 +287,11 @@ test("a scrolling title changes exactly one layout cell per frame", () => {
 });
 
 test("only changed cells are sent, so the strip does not redraw wholesale", () => {
-	const a = buildFeedback(state([ev(3_600)]), 0, NOW);
-	const b = buildFeedback(state([ev(3_600)]), 0, NOW + 60_000);
+	const a = buildFeedback(state([ev(3 * 3_600)]), 0, NOW);
+	const b = buildFeedback(state([ev(3 * 3_600)]), 0, NOW + 60_000);
 	const delta = feedbackDelta(b, a);
-	// A minute later only the countdown reads differently — the bar rounds to the
-	// same percent, and the title, clock and context are untouched.
+	// A minute later, hours out, only the countdown reads differently — the bar
+	// is still empty, and the title, clock and context are untouched.
 	assert.deepEqual(Object.keys(delta), ["countdown"]);
 	assert.deepEqual(feedbackDelta(a, a), {}, "an unchanged render sends nothing");
 	assert.deepEqual(feedbackDelta(a, null), a, "a forced render sends everything");

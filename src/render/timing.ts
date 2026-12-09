@@ -6,8 +6,8 @@
 
 export type Urgency = "later" | "calm" | "soon" | "near" | "imminent" | "running";
 
-/** Fixed horizon for the urgency curve: a working-day scale. */
-const HORIZON_MS = 4 * 3600 * 1000;
+/** The countdown sweep: the ring and bar fill over the last hour before a start. */
+const SWEEP_MS = 60 * 60_000;
 
 /**
  * > 60 min later, 30–60 calm, 10–30 soon, 2–10 near, 0–2 imminent; running
@@ -118,15 +118,15 @@ export function labelChangeMs(msUntil: number, running: boolean, msLeft: number,
 }
 
 /**
- * Urgency, not elapsed time. A literal now→start bar has no honest full scale,
- * and switching range by magnitude makes the fill jump at every boundary. This
- * curve is continuous and monotone: half full at an hour, three quarters at a
- * quarter of an hour, and never below a visible nub.
+ * How full the ring and bar are, in percent. Before a start they sweep like a
+ * minute hand over the last hour: empty at an hour out, a quarter at 45 min,
+ * half at 30, full at the start. The band colours change only the colour,
+ * never the position or the rate. While running, elapsed share of the event.
  */
 export function urgencyFill(msUntil: number, running: boolean, startMs: number, endMs: number, now: number): number {
 	if (running) {
 		const span = Math.max(1, endMs - startMs);
 		return Math.max(0, Math.min(100, (100 * (now - startMs)) / span));
 	}
-	return Math.max(3, 100 * (1 - Math.sqrt(Math.min(1, Math.max(0, msUntil) / HORIZON_MS))));
+	return Math.max(0, Math.min(100, 100 * (1 - Math.max(0, msUntil) / SWEEP_MS)));
 }

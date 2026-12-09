@@ -291,7 +291,7 @@ export function buildFeedback(
 		clock: { value: clock, color: signal.enabled ? "#f2d4d2" : state.stale ? DIM : "#c9ced6" },
 		urgency: {
 			enabled: true,
-			value: later && !state.stale ? 0 : Math.round(urgencyFill(msUntil, running, startMs, endMs, now)),
+			value: Math.round(urgencyFill(msUntil, running, startMs, endMs, now)),
 			bar_fill_c: signal.enabled ? SIGNAL_FILL : colors.fill,
 			bar_bg_c: signal.enabled ? SIGNAL_BAR_BG : BAR_BG,
 		},
