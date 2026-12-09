@@ -15,7 +15,7 @@ import {
 	shapeEvents,
 	viewKind,
 } from "../calendar/store.js";
-import { type MeetingLink, openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
+import { loggable, type MeetingLink, openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
 import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
 import { BAND_EDGES_MS, BLINK_HALF_MS, FINAL_MS, labelChangeMs } from "../render/timing.js";
 import { PRIVACY_PANE, type System } from "../system.js";
@@ -288,24 +288,24 @@ export class KeyController {
 		if (link) {
 			this.#flash(id, { text: "JOINING", ok: true });
 			const via = await openMeetingLink(link, { web: this.#opts.openUrl, app: system.openApp }).catch((err) => {
-				log.error(`open ${link.url} failed: ${err}`);
+				log.error(`open ${loggable(link.url)} failed: ${err}`);
 				return null;
 			});
 			if (!via) return null;
-			log.info(`joining "${target.title}" (${link.kind} link, in the ${via === "app" ? "app" : "browser"})`);
+			log.info(`joining (${link.kind} link, in the ${via === "app" ? "app" : "browser"})`);
 			return { link, via };
 		}
 		// Not a meeting: nothing to join, and nothing else is opened instead.
-		log.info(`no meeting link for "${target.title}"`);
+		log.info("no meeting link for the event shown");
 		this.#flash(id, { text: "NO LINK", ok: false });
 		return null;
 	}
 
 	/** The long hold: the meeting went to its app, the person wants the browser. */
 	async #openInBrowser(id: string, link: MeetingLink): Promise<void> {
-		this.#opts.log.info(`held on: opening ${link.url} in the browser`);
+		this.#opts.log.info(`held on: opening ${loggable(link.url)} in the browser`);
 		this.#flash(id, { text: "BROWSER", ok: true });
-		await this.#opts.openUrl(link.url).catch((err) => this.#opts.log.error(`open ${link.url} failed: ${err}`));
+		await this.#opts.openUrl(link.url).catch((err) => this.#opts.log.error(`open ${loggable(link.url)} failed: ${err}`));
 	}
 
 	/**

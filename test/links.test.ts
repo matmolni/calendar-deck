@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULT_CONFIG, type Config } from "../src/calendar/store.js";
-import { openMeetingLink, pickMeetingLink } from "../src/links.js";
+import { openMeetingLink, pickMeetingLink, loggable } from "../src/links.js";
 
 const cfg = (over: Partial<Config> = {}): Config => ({ ...DEFAULT_CONFIG, ...over });
 
@@ -143,4 +143,11 @@ test("a meeting with no app link, or no app for it, opens in the browser", async
 	assert.equal(await openMeetingLink(discord, open(true), true), "web", "asked for the browser: the app is not tried");
 	assert.deepEqual(apps, ["discord://-/channels/1/2", "discord://-/channels/1/2"]);
 	assert.deepEqual(web, ["https://meet.google.com/abc-defg-hij", "https://discord.com/channels/1/2", "https://discord.com/channels/1/2"]);
+});
+
+test("links in the log lose their query, where passcodes live", () => {
+	assert.equal(loggable("https://zoom.us/j/123456789?pwd=aBc.1-xYz"), "https://zoom.us/j/123456789?…");
+	assert.equal(loggable("zoommtg://zoom.us/join?confno=1&pwd=secret"), "zoommtg://zoom.us/join?…");
+	assert.equal(loggable("https://meet.example.com/room#token"), "https://meet.example.com/room?…");
+	assert.equal(loggable("https://meet.example.com/DevDaily"), "https://meet.example.com/DevDaily");
 });

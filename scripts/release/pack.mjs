@@ -34,8 +34,9 @@ if (manifest.Version !== `${version}.0`) {
 const tag = process.env.GITHUB_REF_TYPE === "tag" ? process.env.GITHUB_REF_NAME : undefined;
 if (tag && tag !== `v${version}`) fail(`tag ${tag} does not match package.json version ${version}`);
 
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit" });
-run("npm", ["run", "build"]);
+const run = (cmd, args, env = process.env) => execFileSync(cmd, args, { cwd: ROOT, stdio: "inherit", env });
+// A release build: no developer deep links, info-level logging (see src/build.d.ts).
+run("npm", ["run", "build"], { ...process.env, CALENDAR_DECK_RELEASE: "1" });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 try {

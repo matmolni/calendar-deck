@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { loggable } from "./links.js";
 
 /**
  * Side effects on the person's Mac: opening apps and System Settings, playing
@@ -55,11 +56,11 @@ export type System = {
 export function macSystem(log: Log): System {
 	const run = (file: string, args: string[]): void => {
 		if (SANDBOX) {
-			log.info(`sandbox: not running ${file} ${args.join(" ")}`);
+			log.info(`sandbox: not running ${file} ${args.map(loggable).join(" ")}`);
 			return;
 		}
 		execFile(file, args, (err) => {
-			if (err) log.error(`${file} ${args.join(" ")} failed`, err);
+			if (err) log.error(`${file} ${args.map(loggable).join(" ")} failed`, err);
 		});
 	};
 	/** `open` with these arguments; false when it failed, which means nothing opened. */
@@ -67,12 +68,12 @@ export function macSystem(log: Log): System {
 		// The sandbox acts as if every app were installed, so e2e can hold past
 		// the app open to the browser one.
 		if (SANDBOX) {
-			log.info(`sandbox: not opening ${args.join(" ")}`);
+			log.info(`sandbox: not opening ${args.map(loggable).join(" ")}`);
 			return Promise.resolve(true);
 		}
 		return new Promise((resolve) => {
 			execFile("/usr/bin/open", args, (err) => {
-				if (err) log.info(`nothing opened ${args.join(" ")}: ${err.message.trim()}`);
+				if (err) log.info(`nothing opened ${args.map(loggable).join(" ")}`);
 				resolve(!err);
 			});
 		});

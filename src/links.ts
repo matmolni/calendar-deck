@@ -167,3 +167,13 @@ export function pickMeetingLink(ev: Pick<RawEvent, "urls" | "location">, cfg: Co
 
 	return null;
 }
+
+/**
+ * A link as it may appear in the log: without its query or fragment, where
+ * meeting passcodes (Zoom's pwd=) and tokens live. Logs are what people
+ * attach to bug reports.
+ */
+export function loggable(url: string): string {
+	const cut = url.search(/[?#]/);
+	return cut < 0 ? url : `${url.slice(0, cut)}?…`;
+}

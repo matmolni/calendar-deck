@@ -6,6 +6,8 @@ import path from "node:path";
 import url from "node:url";
 
 const isWatching = !!process.env.ROLLUP_WATCH;
+/** `npm run pack` builds releases with this set; every other build is a dev build. */
+const isRelease = process.env.CALENDAR_DECK_RELEASE === "1";
 const sdPlugin = "com.matmolni.calendar-deck.sdPlugin";
 
 /** @type {import('rollup').RollupOptions} */
@@ -13,6 +15,7 @@ const config = {
 	input: "src/plugin.ts",
 	output: {
 		file: `${sdPlugin}/bin/plugin.js`,
+		intro: `const CALENDAR_DECK_DEV = ${!isRelease};`,
 		sourcemap: isWatching,
 		sourcemapPathTransform: (relativeSourcePath, sourcemapPath) =>
 			url.pathToFileURL(path.resolve(path.dirname(sourcemapPath), relativeSourcePath)).href,

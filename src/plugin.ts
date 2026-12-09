@@ -8,7 +8,7 @@ import { AllDayController } from "./keys/all-day.js";
 import { KeyController } from "./keys/controller.js";
 import { macSystem } from "./system.js";
 
-streamDeck.logger.setLevel("debug");
+streamDeck.logger.setLevel(CALENDAR_DECK_DEV ? "debug" : "info");
 
 // Resolve the JXA out of the plugin bundle, not out of cwd. rollup writes
 // bin/plugin.js next to a package.json, so import.meta.url is valid here.
@@ -48,11 +48,13 @@ streamDeck.system.onSystemDidWakeUp(() => {
 });
 
 /**
- * Dev harness. One-way deep links need no registration, so every render state
- * is a one-command check on real hardware:
+ * Dev harness, left out of release builds: anything that can open a
+ * streamdeck:// link could otherwise freeze the deck on sample data, shift
+ * its clock or dump event titles into the log. One-way deep links need no
+ * registration, so every render state is a one-command check on real hardware:
  *   open "streamdeck://plugins/message/com.matmolni.calendar-deck/fixture=imminent"
  */
-streamDeck.system.onDidReceiveDeepLink((ev) => {
+if (CALENDAR_DECK_DEV) streamDeck.system.onDidReceiveDeepLink((ev) => {
 	const [key, value] = ev.url.path.replace(/^\//, "").split("=");
 	streamDeck.logger.info(`deep link: ${key}=${value}`);
 	if (key === "clock" && value) {

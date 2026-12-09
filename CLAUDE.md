@@ -147,7 +147,10 @@ they open to install (the README links
 
 ## Debugging on a real deck
 
-Deep links (`open "streamdeck://plugins/message/com.matmolni.calendar-deck/<cmd>"`):
+Deep links (`open "streamdeck://plugins/message/com.matmolni.calendar-deck/<cmd>"`),
+in dev builds only: `npm run pack` builds releases with `CALENDAR_DECK_RELEASE=1`,
+which sets `CALENDAR_DECK_DEV` (`src/build.d.ts`) false, leaving them and debug
+logging out:
 
 - `fixture=<name>`: `allday` (all-day events over five days, with the
   sequence's timed ones), `allday-busy` (12, 7, 8, 4 and 2 a day: the side

@@ -1,4 +1,5 @@
 import { type Config, type RawEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
+import { loggable } from "./links.js";
 import type { System } from "./system.js";
 
 /**
@@ -54,20 +55,20 @@ export function runTap(
 			return system.launchApp(app);
 		case "url":
 			if (!url) break;
-			log.info(`tap: opening ${url}`);
+			log.info(`tap: opening ${loggable(url)}`);
 			// Web links through Stream Deck; app links through macOS, which knows their apps.
 			if (!/^https?:/i.test(url)) return system.openApp(url);
 			return openUrl(url).then(
 				() => true,
 				(err) => {
-					log.error(`open ${url} failed: ${err}`);
+					log.error(`open ${loggable(url)} failed: ${err}`);
 					return true; // the browser, not an app, is what failed
 				},
 			);
 	}
 	// The calendar app, also for an app or link left blank.
 	const eventId = shown && calendarEventId(shown);
-	log.info(`tap: opening the calendar app${eventId ? ` on "${shown!.title}"` : ""}`);
+	log.info(`tap: opening the calendar app${eventId ? " on the event shown" : ""}`);
 	system.openCalendar(eventId);
 	return Promise.resolve(true);
 }

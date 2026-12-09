@@ -169,7 +169,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const next = clamp(this.#resolveIndex(inst) + ev.payload.ticks, 0, events.length - 1);
 		inst.index = next;
 		inst.pinnedKey = occurrenceKey(events[next]!);
-		streamDeck.logger.trace(`rotate → index ${next} "${events[next]!.title}"`);
+		streamDeck.logger.trace(`rotate → index ${next}`);
 		this.#resetReturnTimer(inst);
 		this.#renderOne(inst);
 	}
@@ -229,12 +229,12 @@ export class NextEventDial extends SingletonAction<Settings> {
 				{ web: (url) => streamDeck.system.openUrl(url), app: (url) => this.#system.openApp(url) },
 				inBrowser,
 			);
-			streamDeck.logger.info(`opened ${link.kind} link for "${target.title}" in the ${via === "app" ? "app" : "browser"}`);
+			streamDeck.logger.info(`opened a ${link.kind} link in the ${via === "app" ? "app" : "browser"}`);
 			return;
 		}
 
 		// Not a meeting: nothing to join, and nothing else is opened instead (as a key's hold).
-		streamDeck.logger.info(`no meeting link for "${target.title}"`);
+		streamDeck.logger.info("no meeting link for the event shown");
 		this.#flash(inst, "No meeting link");
 	}
 
