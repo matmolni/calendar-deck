@@ -115,6 +115,7 @@ test("every message state has words on it", () => {
 		"error",
 		"empty",
 		"no-more",
+		"no-data",
 	];
 	for (const kind of kinds) {
 		const t = texts(keySvg({ kind } as KeyView));

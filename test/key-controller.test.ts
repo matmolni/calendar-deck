@@ -359,6 +359,7 @@ test("without access, the first key asks to be held, and the hold asks macOS", a
 	keys.add("k2", k2, configured);
 	assert.match(k1.last(), />Hold to</);
 	assert.doesNotMatch(k2.last(), />Hold to</, "only the first key explains");
+	assert.doesNotMatch(k2.last(), />no more</, "and the rest do not claim there are no more events");
 	keys.keyDown("k2");
 	mock.timers.tick(LONG_PRESS_MS);
 	await settle();

@@ -96,7 +96,8 @@ type LayoutItem = {
 };
 
 const layout = (JSON.parse(readFileSync(join(PLUGIN, "layouts", "next-event.json"), "utf8")) as { items: LayoutItem[] }).items;
-const signalPng = `data:image/png;base64,${readFileSync(join(PLUGIN, "imgs", "signal.png")).toString("base64")}`;
+/** The layout's images, inlined: the signal backdrop and the unsure-invite stripes. */
+const pixmap = (file: string): string => `data:image/png;base64,${readFileSync(join(PLUGIN, file)).toString("base64")}`;
 
 /** Cuts text to the width of its cell, with an ellipsis, as the strip does. */
 function fit(text: string, width: number, size: number): string {
@@ -115,7 +116,7 @@ function strip(state: CalendarState, index = 0): string {
 		const fb = feedback[item.key] ?? {};
 		const [x, y, w, h] = item.rect;
 		if (item.type === "pixmap") {
-			if ((fb.enabled ?? item.enabled) === true) out += `<image href="${signalPng}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+			if ((fb.enabled ?? item.enabled) === true) out += `<image href="${pixmap(String(item.value))}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 		} else if (item.type === "text") {
 			const value = String(fb.value ?? item.value ?? "");
 			if (!value) continue;

@@ -468,9 +468,9 @@ export class KeyController {
 			case "denied":
 			case "no-calendars":
 			case "misconfigured":
-				return first ? { kind } : { kind: "no-more" };
+				return first ? { kind } : { kind: "no-data" };
 			case "error":
-				if (state.events.length === 0) return first ? { kind: "error" } : { kind: "no-more" };
+				if (state.events.length === 0) return first ? { kind: "error" } : { kind: "no-data" };
 				break;
 		}
 

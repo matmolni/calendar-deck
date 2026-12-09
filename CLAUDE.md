@@ -137,7 +137,9 @@ they open to install (the README links
   Items keyed `title` or `icon` get overridden by the inspector.
 - A pixmap value must be a file the device can load: an inline SVG is rejected
   and the whole feedback update fails, freezing every cell. `imgs/signal.png`
-  is referenced from the layout and only `enabled` is toggled at runtime.
+  (an event just started) and `imgs/unsure.png` (the keys' pinstripes, for an
+  invitation you are unsure about) are referenced from the layout and only
+  `enabled` is toggled at runtime.
 - Send only changed cells (`feedbackDelta`): rewriting all cells per frame
   flickers. A scroll frame carries `evtitle` alone; a test pins it.
 - `textWidth()` is calibrated to the strip font (18 px, weight 600); a test

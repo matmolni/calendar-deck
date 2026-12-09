@@ -101,7 +101,9 @@ export type KeyMessageKind =
 	| "error"
 	| "empty"
 	/** A later key in a row of keys, with no event left to show. */
-	| "no-more";
+	| "no-more"
+	/** A later key in a row while there is no calendar data yet; the first key says why. */
+	| "no-data";
 
 export type KeyView = KeyEventView | { kind: KeyMessageKind; widened?: boolean };
 
@@ -444,6 +446,8 @@ function messageFace(view: { kind: KeyMessageKind; widened?: boolean }, flash?: 
 			);
 		case "no-more":
 			return ring(null, 0) + figure("—", DIM) + bottom(["no more"], DIM, 16) + band;
+		case "no-data":
+			return ring(null, 0) + figure("—", DIM) + band;
 	}
 }
 

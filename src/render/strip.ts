@@ -182,6 +182,7 @@ function barOff(): Feedback {
 
 function message(ctx: string, title: string, opts: Partial<Feedback> = {}): Feedback {
 	return {
+		unsure: { enabled: false },
 		canvas: { enabled: false },
 		ctx: { value: ctx, color: MUTED },
 		page: { value: "" },
@@ -193,11 +194,15 @@ function message(ctx: string, title: string, opts: Partial<Feedback> = {}): Feed
 	};
 }
 
-/** The small line above the title: calendar name, how many copies merged, and "Maybe" for an unanswered invite. */
-function titleFor(ev: MergedEvent): string {
+/**
+ * The small line above the title: calendar name, how many copies merged,
+ * "Maybe" for an invitation you said maybe to and "Invite" for one not
+ * answered yet, and "Stale" when the calendar could not be read just now.
+ */
+function titleFor(ev: MergedEvent, stale: boolean): string {
 	const prefix = ev.mergedCount > 1 ? `×${ev.mergedCount} ` : "";
-	const unsure = isUnsure(ev) ? "Maybe · " : "";
-	return `${unsure}${prefix}${ev.calName}`.slice(0, 24);
+	const unsure = ev.rsvp === "tentative" ? "Maybe · " : ev.rsvp === "pending" ? "Invite · " : "";
+	return `${stale ? "Stale · " : ""}${unsure}${prefix}${ev.calName}`.slice(0, 24);
 }
 
 /**
@@ -222,10 +227,10 @@ export function buildFeedback(
 		case "denied":
 			return message("No access", "Calendar access denied", {
 				ctx: { value: "No access", color: "#e8b23a" },
-				clock: { value: "Settings →", color: MUTED },
+				clock: { value: "Press to fix", color: MUTED },
 			});
 		case "no-calendars":
-			return message("Calendar", "No calendars selected", {
+			return message("Calendar", "No calendars chosen", {
 				clock: { value: "Settings →", color: MUTED },
 			});
 		case "misconfigured":
@@ -280,8 +285,10 @@ export function buildFeedback(
 	const signal = { enabled: started.enabled || (blinking && blinkLit(now)) };
 
 	return {
+		// Pinstripes, as on the keys: an invitation you said maybe to or have not answered.
+		unsure: { enabled: isUnsure(ev) },
 		canvas: signal,
-		ctx: { value: `${titleFor(ev)}${state.stale ? " ⚠" : ""}`, color: signal.enabled ? "#f2d4d2" : MUTED },
+		ctx: { value: titleFor(ev, state.stale), color: signal.enabled ? "#f2d4d2" : MUTED },
 		page: {
 			value: browsing ? `${index + 1}/${state.events.length}` : "NEXT",
 			color: MUTED,

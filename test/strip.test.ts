@@ -135,7 +135,20 @@ test("merged duplicates are surfaced in the context line", () => {
 test("a stale cache looks stale", () => {
 	const fb = buildFeedback(state([ev(600)], { stale: true }), 0, NOW);
 	assert.equal(col(fb, "evtitle"), "#9aa0a8");
-	assert.match(val(fb, "ctx"), /⚠$/);
+	assert.match(val(fb, "ctx"), /^Stale · /);
+});
+
+test("an invitation you are unsure about is named and striped, as on the keys", () => {
+	const on = (fb: Record<string, unknown>) => (fb.unsure as { enabled: boolean }).enabled;
+	const maybe = buildFeedback(state([ev(600, { rsvp: "tentative" })]), 0, NOW) as Record<string, unknown>;
+	assert.match(val(maybe, "ctx"), /^Maybe · /);
+	assert.equal(on(maybe), true);
+	const invite = buildFeedback(state([ev(600, { rsvp: "pending" })]), 0, NOW) as Record<string, unknown>;
+	assert.match(val(invite, "ctx"), /^Invite · /);
+	assert.equal(on(invite), true);
+	const accepted = buildFeedback(state([ev(600, { rsvp: "accepted" })]), 0, NOW) as Record<string, unknown>;
+	assert.equal(on(accepted), false);
+	assert.equal(on(buildFeedback(state([], { kind: "denied" }), 0, NOW) as Record<string, unknown>), false);
 });
 
 test("each permission and error state renders a readable message", () => {
@@ -144,7 +157,7 @@ test("each permission and error state renders a readable message", () => {
 		["needs-consent", /allow access/],
 		["requesting", /Approve/],
 		["denied", /denied/],
-		["no-calendars", /No calendars selected/],
+		["no-calendars", /No calendars chosen/],
 		["misconfigured", /Script missing/],
 		["empty", /No upcoming events/],
 	];

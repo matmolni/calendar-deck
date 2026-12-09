@@ -143,7 +143,7 @@ try {
 		await host.waitFor(() => text("k1") && text("k3"), 5000, "first images");
 		await host.waitFor(() => shows("k1", ["Hold to", "allow"]), 5000, "the consent prompt");
 		check("the first key of the row asks to be held for access", shows("k1", ["Hold to", "allow"]));
-		check("the rest of the row stays quiet", shows("k2", ["no more"]) && shows("k3", ["no more"]));
+		check("the rest of the row stays quiet", ["k2", "k3"].every((k) => shows(k, ["—"]) && !shows(k, ["no more"]) && !shows(k, ["Hold to"])));
 		board("01-no-access", "no calendar access yet");
 	});
 
@@ -263,8 +263,8 @@ try {
 		await host.waitFor(() => dialShows("1:1 with"), 3000, "browsed to the third event");
 		await sleep(900); // past the dial's press debounce
 		await host.push("dial");
-		await host.waitFor(() => dialShows("No meeting link"), 3000, "No meeting link");
-		check("pushing on an event without a link says so", dialShows("No meeting link"));
+		await host.waitFor(() => dialShows("No link"), 3000, "No link");
+		check("pushing on an event without a link says so", dialShows("No link"));
 		check("and opens nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
 	});
 

@@ -235,7 +235,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 
 		// Not a meeting: nothing to join, and nothing else is opened instead (as a key's hold).
 		streamDeck.logger.info("no meeting link for the event shown");
-		this.#flash(inst, "No meeting link");
+		this.#flash(inst, "No link");
 	}
 
 	/**
@@ -253,7 +253,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		});
 		if (!opening) return;
 		this.#flash(inst, "Opening…");
-		void opening.then((ok) => ok || this.#flash(inst, "App not found"));
+		void opening.then((ok) => ok || this.#flash(inst, "No app"));
 	}
 
 	override onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): void {

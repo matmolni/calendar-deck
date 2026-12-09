@@ -4,7 +4,7 @@
 	"controller": "Encoder",
 	"items": [
 		{
-			"key": "canvas",
+			"key": "unsure",
 			"type": "pixmap",
 			"rect": [
 				0,
@@ -13,6 +13,19 @@
 				76
 			],
 			"zOrder": 0,
+			"enabled": false,
+			"value": "imgs/unsure.png"
+		},
+		{
+			"key": "canvas",
+			"type": "pixmap",
+			"rect": [
+				0,
+				0,
+				200,
+				76
+			],
+			"zOrder": 1,
 			"enabled": false,
 			"value": "imgs/signal.png"
 		},
@@ -33,7 +46,7 @@
 			},
 			"text-overflow": "ellipsis",
 			"value": "",
-			"zOrder": 1
+			"zOrder": 2
 		},
 		{
 			"key": "page",
@@ -52,7 +65,7 @@
 			},
 			"text-overflow": "clip",
 			"value": "",
-			"zOrder": 1
+			"zOrder": 2
 		},
 		{
 			"key": "evtitle",
@@ -71,7 +84,7 @@
 			},
 			"text-overflow": "ellipsis",
 			"value": "",
-			"zOrder": 1
+			"zOrder": 2
 		},
 		{
 			"key": "countdown",
@@ -90,7 +103,7 @@
 			},
 			"text-overflow": "clip",
 			"value": "",
-			"zOrder": 1
+			"zOrder": 2
 		},
 		{
 			"key": "clock",
@@ -109,7 +122,7 @@
 			},
 			"text-overflow": "clip",
 			"value": "",
-			"zOrder": 1
+			"zOrder": 2
 		},
 		{
 			"key": "urgency",
