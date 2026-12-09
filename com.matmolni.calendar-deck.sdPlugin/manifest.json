@@ -42,7 +42,8 @@
 				"layout": "layouts/next-event.json",
 				"TriggerDescription": {
 					"Rotate": "Browse events",
-					"Push": "Join meeting"
+					"Push": "Join meeting",
+					"Touch": "Open calendar"
 				}
 			}
 		},

@@ -114,10 +114,10 @@
 		<input type="text" id="extraHosts" placeholder="meet.example.com, vc.example.org" style="margin-top: 8px" />
 		<p class="hint">Extra meeting hosts, comma separated. Links on these hosts count as join links.</p>
 
-		<div class="key-only" hidden>
+		<div>
 			<h2>Tap</h2>
 			<div class="row">
-				<label for="tapAction">Tapping the key opens</label>
+				<label for="tapAction" id="tapLabel">Tapping the touch strip opens</label>
 				<select id="tapAction">
 					<option value="calendar">your calendar app</option>
 					<option value="app">another app…</option>
@@ -371,10 +371,10 @@
 
 			const TAP_HINTS = {
 				calendar:
-					"The default calendar app, as chosen in Calendar › Settings › General; that is Calendar unless you changed it.",
+					"The default calendar app, as chosen in Calendar › Settings › General; that is Calendar unless you changed it. Calendar opens on the event shown, unless it is a repeating event.",
 				app: "Pick an app, or Other… to choose one anywhere on this Mac. Until one is picked, a tap opens your calendar app.",
 				url: "A web page such as your calendar on the web, or an app link. Left empty, a tap opens your calendar app.",
-				none: "A tap does nothing; only holding the key does something.",
+				none: "A tap does nothing.",
 			};
 
 			function renderTap() {
@@ -531,6 +531,7 @@
 				const onKey = controller === "Keypad";
 				for (const el of document.querySelectorAll(".dial-only")) el.hidden = onKey;
 				for (const el of document.querySelectorAll(".key-only")) el.hidden = !onKey;
+				if (onKey) $("tapLabel").textContent = "Tapping the key opens";
 
 				websocket = new WebSocket(`ws://127.0.0.1:${inPort}`);
 				websocket.onopen = () => {

@@ -245,6 +245,28 @@ try {
 		board("05-running", "fixture=running");
 	});
 
+	await phase("the dial: a tap on the strip opens the calendar app, a push without a link opens nothing", async () => {
+		const dialShows = (text) =>
+			host
+				.messagesFromPlugin("setFeedback")
+				.some((m) => m.msg.context === "dial" && JSON.stringify(m.msg.payload).includes(text));
+		fixture("sequence");
+		await host.waitFor(() => dialShows("Sprint Review"), 3000, "the dial on the sequence");
+		const before = openUrls().length;
+		host.touchTap("dial");
+		await host.waitFor(() => dialShows("Opening…"), 3000, "Opening…");
+		check("a tap on the strip says Opening…", dialShows("Opening…"));
+		check("and joins nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
+
+		host.rotate("dial", 2);
+		await host.waitFor(() => dialShows("1:1 with"), 3000, "browsed to the third event");
+		await sleep(900); // past the dial's press debounce
+		await host.push("dial");
+		await host.waitFor(() => dialShows("No meeting link"), 3000, "No meeting link");
+		check("pushing on an event without a link says so", dialShows("No meeting link"));
+		check("and opens nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
+	});
+
 	await phase("overlapping events and unsure invitations", async () => {
 		fixture("overlap");
 		await host.waitFor(() => shows("k3", ["Vendor Call"]) && text("k1").includes(">+1<"), 3000, "overlap fixture");

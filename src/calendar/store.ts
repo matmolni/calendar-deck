@@ -23,6 +23,8 @@ export type RawEvent = {
 	urls: string[];
 	/** Missing from probes older than the field, and from fixtures: treated as "none". */
 	rsvp?: Rsvp;
+	/** One occurrence of a repeating event. Missing from older probes and fixtures. */
+	recurring?: boolean;
 };
 
 /**

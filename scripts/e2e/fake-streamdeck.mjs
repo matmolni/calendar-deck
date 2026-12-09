@@ -181,6 +181,23 @@ export class FakeStreamDeck extends EventEmitter {
 		this.keyUp(context);
 	}
 
+	/** Turning a dial by `ticks` (negative: anticlockwise). */
+	rotate(context, ticks) {
+		this.send(this.#actionEvent("dialRotate", context, { ticks, pressed: false }));
+	}
+
+	/** Pushing a dial: dialDown, optional hold, dialUp. */
+	async push(context, holdMs = 60) {
+		this.send(this.#actionEvent("dialDown", context));
+		await sleep(holdMs);
+		this.send(this.#actionEvent("dialUp", context));
+	}
+
+	/** A tap on a dial's touch strip, in its middle. */
+	touchTap(context) {
+		this.send(this.#actionEvent("touchTap", context, { tapPos: [100, 50], hold: false }));
+	}
+
 	/** The property inspector opening for a key. */
 	propertyInspectorDidAppear(context) {
 		const { action, device } = this.placed.get(context);
@@ -307,7 +324,7 @@ export class FakeStreamDeck extends EventEmitter {
 		await new Promise((resolve) => this.wss?.close(resolve) ?? resolve());
 	}
 
-	#actionEvent(event, context) {
+	#actionEvent(event, context, extra = {}) {
 		const placed = this.placed.get(context);
 		if (!placed) {
 			throw new Error(`no action placed with context ${context}`);
@@ -318,7 +335,7 @@ export class FakeStreamDeck extends EventEmitter {
 			controller === "Keypad"
 				? { controller, coordinates, isInMultiAction: false, settings, state, resources: {} }
 				: { controller, coordinates, settings, resources: {} };
-		return { action, context, device, event, payload };
+		return { action, context, device, event, payload: { ...payload, ...extra } };
 	}
 
 	#receive(raw) {

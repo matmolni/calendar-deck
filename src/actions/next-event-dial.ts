@@ -7,6 +7,7 @@ import streamDeck, {
 	type DidReceiveSettingsEvent,
 	type PropertyInspectorDidAppearEvent,
 	type SendToPluginEvent,
+	type TouchTapEvent,
 	SingletonAction,
 	type WillAppearEvent,
 	type WillDisappearEvent,
@@ -24,6 +25,7 @@ import {
 import type { Announcer } from "../announce.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 import { openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
+import { runTap } from "../tap.js";
 import {
 	buildFeedback,
 	DEFAULT_TITLE_TIMING,
@@ -245,9 +247,27 @@ export class NextEventDial extends SingletonAction<Settings> {
 			return;
 		}
 
-		streamDeck.logger.info(`no meeting link for "${target.title}" — opening Calendar.app`);
-		this.#flash(inst, "Opening Calendar…");
-		this.#openCalendar();
+		// Not a meeting: nothing to join, and nothing else is opened instead (as a key's hold).
+		streamDeck.logger.info(`no meeting link for "${target.title}"`);
+		this.#flash(inst, "No meeting link");
+	}
+
+	/**
+	 * A tap on the touch strip does what a tap on a key does: opens the
+	 * calendar app on the event shown (browsed to or not), or what the
+	 * tapAction setting names.
+	 */
+	override onTouchTap(ev: TouchTapEvent<Settings>): void {
+		const inst = this.#instances.get(ev.action.id) ?? this.#adopt(ev.action);
+		const shown = this.#viewFor(inst).events[this.#resolveIndex(inst)];
+		const opening = runTap(inst.cfg, shown, {
+			system: this.#system,
+			openUrl: (url) => streamDeck.system.openUrl(url),
+			log: streamDeck.logger,
+		});
+		if (!opening) return;
+		this.#flash(inst, "Opening…");
+		void opening.then((ok) => ok || this.#flash(inst, "App not found"));
 	}
 
 	override onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): void {
@@ -480,9 +500,5 @@ export class NextEventDial extends SingletonAction<Settings> {
 
 	#open(url: string): void {
 		this.#system.open(url);
-	}
-
-	#openCalendar(): void {
-		this.#system.openCalendar();
 	}
 }

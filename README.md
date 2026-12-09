@@ -50,11 +50,14 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
   Zoom, Meet, Webex, Discord channels and other links are recognised. Teams,
   Zoom and Discord open straight in their app when it is installed, otherwise
   in the browser; keep holding (2 seconds) to open the meeting in the browser
-  as well. An event without a link opens your calendar app.
+  as well. Holding a key whose event has no meeting link only shows
+  **NO LINK**.
 - **Tap** the key to open your calendar app: the one chosen as *Default
   calendar app* in Calendar's settings, which is Calendar unless you changed
-  it. A tap can open another app or a web page instead, or nothing (see
-  *Settings*).
+  it. Calendar opens on the key's event, with its details; for a repeating
+  event that is only possible when that one occurrence was changed on its
+  own, so otherwise Calendar just opens. A tap can open another app or a web
+  page instead, or nothing (see *Settings*).
 
 **Rows of keys.** Put several Next Event keys next to each other and they
 count off your calendar: the first shows the next (or current) event, the
@@ -86,7 +89,9 @@ for the ones it has no room for.
 - **Rotate** to browse the upcoming events; after 20 seconds (adjustable)
   the display returns to the next one. **Press** to join the online meeting of
   the event shown, in its app when there is one; press for 2 seconds to join
-  in the browser instead.
+  in the browser instead. An event without a meeting link only says so.
+- **Tap the touch strip** to open your calendar app on the event shown, as
+  tapping a key does (the *Tap* setting applies to dials too).
 - The top line shows the calendar, with `×N` when the same event was on
   several calendars; then the title, the countdown and the start time (or the
   end time, while running), and a bar that fills as the start approaches.
@@ -119,7 +124,7 @@ Each key and dial has its own settings; keys in a row share theirs.
   that overlap the event on screen. Events starting together chime once.
 - **Flash red in the last 10 seconds** (on by default). Turn off for a key or
   dial that stays steady red until the event starts.
-- **Tap** (keys). What tapping the key opens: your calendar app (the
+- **Tap.** What tapping a key, or a dial's touch strip, opens: your calendar app (the
   default), another app (calendar apps are listed first; *Other…* picks any
   app on your Mac), a web page such as your calendar on the web, or nothing.
 

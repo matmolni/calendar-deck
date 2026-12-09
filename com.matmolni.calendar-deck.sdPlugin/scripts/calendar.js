@@ -210,6 +210,7 @@ function main() {
 				location: loc.slice(0, 200),
 				urls: harvestUrls(evUrl + " \n " + loc + " \n " + notes),
 				rsvp: rsvpOf(e),
+				recurring: e.hasRecurrenceRules === true,
 			});
 		}
 		return out;

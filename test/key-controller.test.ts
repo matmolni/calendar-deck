@@ -3,10 +3,11 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import type { JsonObject } from "@elgato/utils";
 import { Announcer } from "../src/announce.js";
 import type { AuthStatus, CalendarState, MergedEvent } from "../src/calendar/store.js";
-import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike, tapLink } from "../src/keys/controller.js";
+import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike } from "../src/keys/controller.js";
 import { WEB_HOLD_MS } from "../src/links.js";
 import { svgOf } from "../src/lib/svg.js";
-import type { System } from "../src/system.js";
+import { calendarEventUrl, type System } from "../src/system.js";
+import { calendarEventId, tapLink } from "../src/tap.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
 
@@ -88,6 +89,8 @@ let store: FakeStore;
 let played: string[];
 let opened: string[];
 let calendarOpened: number;
+/** The event each opening of the calendar app was asked to show. */
+let calendarOn: (string | undefined)[];
 /** Apps a tap launched by name, and whether the fake Mac has them. */
 let launched: string[];
 let privacy: string[];
@@ -102,6 +105,7 @@ beforeEach(() => {
 	opened = [];
 	played = [];
 	calendarOpened = 0;
+	calendarOn = [];
 	launched = [];
 	privacy = [];
 	apps = [];
@@ -112,7 +116,10 @@ beforeEach(() => {
 			apps.push(url);
 			return appInstalled;
 		},
-		openCalendar: () => calendarOpened++,
+		openCalendar: (eventId) => {
+			calendarOpened++;
+			calendarOn.push(eventId);
+		},
 		launchApp: async (name) => {
 			launched.push(name);
 			return appInstalled;
@@ -230,11 +237,11 @@ const tapKey = async (id: string) => {
 	await settle();
 };
 
-test("a tap opens the calendar app and joins nothing", async () => {
+test("a tap opens the calendar app on the key's event, and joins nothing", async () => {
 	const k = key(0);
 	keys.add("k", k, configured);
 	await tapKey("k");
-	assert.equal(calendarOpened, 1);
+	assert.deepEqual(calendarOn, ["a"]);
 	assert.deepEqual(opened, []);
 	assert.deepEqual(apps, [], "no meeting app was opened");
 	assert.match(k.last(), />OPENING</);
@@ -297,16 +304,42 @@ test("tap links: https:// is assumed only without a scheme", () => {
 	assert.equal(tapLink("   "), "");
 });
 
-test("holding a later key joins its event's meeting, or opens Calendar when it has no link", async () => {
+test("holding a key whose event has no meeting link opens nothing and says NO LINK", async () => {
 	const [k1, k2] = [key(0), key(1)];
 	keys.add("k1", k1, configured);
 	keys.add("k2", k2, configured);
 	keys.keyDown("k2");
-	mock.timers.tick(LONG_PRESS_MS);
+	mock.timers.tick(LONG_PRESS_MS * 2);
 	await settle();
-	assert.deepEqual(opened, []);
-	assert.equal(calendarOpened, 1);
+	assert.deepEqual([opened, apps], [[], []]);
+	assert.equal(calendarOpened, 0);
 	assert.match(k2.last(), />NO LINK</);
+});
+
+test("a tap on a key with no event opens the calendar app on nothing in particular", async () => {
+	store.set({ events: [] });
+	keys.add("k", key(0), configured);
+	await tapKey("k");
+	assert.deepEqual(calendarOn, [undefined]);
+});
+
+test("Calendar is opened on one-off events and on occurrences changed on their own only", () => {
+	const at = (id: string, recurring?: boolean, calId = "work") => calendarEventId({ id, calId, recurring });
+	assert.equal(at("CAL:8897C2EE"), "CAL:8897C2EE", "a one-off event");
+	assert.equal(at("CAL:8897C2EE", false), "CAL:8897C2EE");
+	// Calendar would show the series' first occurrence instead of this one.
+	assert.equal(at("CAL:6nj3p0_R20261204T081500@google.com", true), undefined);
+	assert.equal(at("CAL:1i9a3_R20261105T123000@google.com/RID=818512200", true), "CAL:1i9a3_R20261105T123000@google.com/RID=818512200");
+	assert.equal(at("sample-1", false, "fixture"), undefined, "a sample event has no real id");
+	assert.equal(at("", false), undefined);
+});
+
+test("Calendar's event link keeps the id's separators and escapes what would end the path", () => {
+	assert.equal(
+		calendarEventUrl("CAL:1i9a3_R20261105T123000@google.com/RID=818512200"),
+		"ical://ekevent/CAL:1i9a3_R20261105T123000@google.com/RID=818512200?method=show&options=more",
+	);
+	assert.equal(calendarEventUrl("a b?c#d"), "ical://ekevent/a%20b%3Fc%23d?method=show&options=more");
 });
 
 test("a key-up without its key-down (after a profile switch) is ignored", async () => {
