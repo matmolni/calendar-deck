@@ -3,12 +3,15 @@
 What changed in each CalendarDeck release, for the people using it. Each
 section is published as that version's release notes on GitHub.
 
-## 0.5.0
+## 1.0.0
 
-A new key for all-day events: holidays, birthdays, trips, days off.
+A new key for all-day events, a clearer way to choose calendars, and a round
+of fixes. CalendarDeck now needs macOS 14 (Sonoma) or later.
 
-- **The All-Day Events key** shows today's all-day events from the calendars
-  you pick: the title in the middle, the day at the top.
+**The All-Day Events key** shows today's all-day events: holidays, birthdays,
+trips, days off.
+
+- The title fills the middle, the day is at the top.
 - **Several on one day:** the key shows one at a time, with a dot per event
   down both sides of its frame and the one shown lit. **Tap** for the next.
   On a day with more than seven, the first and last keep their dots and a
@@ -21,9 +24,41 @@ A new key for all-day events: holidays, birthdays, trips, days off.
 - **Put several side by side** and they count off the days: today, tomorrow,
   then the days after by name.
 - **Hold** the key to open your calendar app on the event shown, or whatever
-  its *Tap* setting names.
-- Events you haven't answered are striped, as on the Next Event key, and
-  ones you declined are left out.
+  its *Hold* setting names.
+- A new All-Day Events key starts with your Birthdays and holiday calendars
+  ticked, along with your own.
+
+**Choosing calendars**
+
+- A key or dial now shows exactly the calendars ticked; with none ticked it
+  shows none and says so. Keys that showed every calendar because none was
+  ticked keep showing every calendar.
+- The calendar picker has *Select all* and *Clear all*, and marks calendars
+  you can't edit (Birthdays, subscriptions) as read-only rather than shared.
+
+**Fixes**
+
+- A repeating meeting now chimes every time it starts, not only on the first
+  day, and the dial can be turned past the second occurrence of a meeting
+  that repeats within the week.
+- Events whose titles are in Cyrillic, Greek, Chinese, Japanese or other
+  non-Latin scripts are no longer merged into one when they start at the
+  same time. This mattered most for all-day events, such as two birthdays on
+  one day.
+- CalendarDeck reads your calendar far less often while a meeting runs, and
+  not at all while none of its keys or dials is on screen.
+- A calendar ticked in the picker shows up right away.
+- If calendar access is turned off, keys and dials stop showing and chiming
+  for the events read before.
+- The dial says *Invite* for an invitation you haven't answered (*Maybe* is
+  for ones you answered maybe to), and both get the keys' faint stripes.
+- The dial's touch-strip hint in Stream Deck says what a tap opens.
+- While there is no calendar data yet, the other keys of a row show a dash
+  instead of saying there are no more events.
+- Event titles and meeting passcodes are no longer written to the plugin's
+  log files.
+- After a clock change or a move to another time zone, the day changes at
+  the right midnight.
 
 ## 0.4.0
 
