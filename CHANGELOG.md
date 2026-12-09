@@ -3,6 +3,28 @@
 What changed in each CalendarDeck release, for the people using it. Each
 section is published as that version's release notes on GitHub.
 
+## 0.5.0
+
+A new key for all-day events: holidays, birthdays, trips, days off.
+
+- **The All-Day Events key** shows today's all-day events from the calendars
+  you pick: the title in the middle, the day at the top.
+- **Several on one day:** the key shows one at a time, with a dot per event
+  down both sides of its frame and the one shown lit. **Tap** for the next.
+  On a day with more than seven, the first and last keep their dots and a
+  lit dot slides down a bar between them for the rest.
+- **Events over several days** have a bar of days below the title, with
+  this day lit among the days before and after it, so you can see at a
+  glance whether it is the first, last or a middle day of a trip. A one-day
+  event shows its calendar there instead.
+- **A day with nothing on** shows a faint calendar page with the date.
+- **Put several side by side** and they count off the days: today, tomorrow,
+  then the days after by name.
+- **Hold** the key to open your calendar app on the event shown, or whatever
+  its *Tap* setting names.
+- Events you haven't answered are striped, as on the Next Event key, and
+  ones you declined are left out.
+
 ## 0.4.0
 
 Tap a key, or the dial's touch strip, to open your calendar.
