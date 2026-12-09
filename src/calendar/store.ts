@@ -92,7 +92,16 @@ export type Config = {
 	showRunning: boolean;
 	/** Flash red in the last seconds before an event starts. */
 	blink: boolean;
+	/** What tapping a key opens: the default calendar app, another app, a link, or nothing. */
+	tapAction: TapAction;
+	/** The app a tap opens with tapAction "app": a name such as "Fantastical", or a path. */
+	tapApp: string;
+	/** The link a tap opens with tapAction "url". */
+	tapUrl: string;
 };
+
+export const TAP_ACTIONS = ["calendar", "app", "url", "none"] as const;
+export type TapAction = (typeof TAP_ACTIONS)[number];
 
 export const DEFAULT_CONFIG: Config = {
 	configured: false,
@@ -106,6 +115,9 @@ export const DEFAULT_CONFIG: Config = {
 	autoReturnSec: 20,
 	showRunning: true,
 	blink: true,
+	tapAction: "calendar",
+	tapApp: "",
+	tapUrl: "",
 };
 
 /** Fills in defaults for anything a dial or key has not been configured with yet. */
@@ -125,6 +137,9 @@ export function readConfig(raw: Partial<Config> | undefined): Config {
 				: DEFAULT_CONFIG.autoReturnSec,
 		showRunning: typeof raw?.showRunning === "boolean" ? raw.showRunning : DEFAULT_CONFIG.showRunning,
 		blink: typeof raw?.blink === "boolean" ? raw.blink : DEFAULT_CONFIG.blink,
+		tapAction: TAP_ACTIONS.includes(raw?.tapAction as TapAction) ? raw!.tapAction! : DEFAULT_CONFIG.tapAction,
+		tapApp: typeof raw?.tapApp === "string" ? raw.tapApp : DEFAULT_CONFIG.tapApp,
+		tapUrl: typeof raw?.tapUrl === "string" ? raw.tapUrl : DEFAULT_CONFIG.tapUrl,
 	};
 }
 

@@ -50,8 +50,11 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
   Zoom, Meet, Webex, Discord channels and other links are recognised. Teams,
   Zoom and Discord open straight in their app when it is installed, otherwise
   in the browser; keep holding (2 seconds) to open the meeting in the browser
-  as well. An event without a link opens Calendar. A **tap** does nothing, on
-  purpose: it is kept free for a later feature.
+  as well. An event without a link opens your calendar app.
+- **Tap** the key to open your calendar app: the one chosen as *Default
+  calendar app* in Calendar's settings, which is Calendar unless you changed
+  it. A tap can open another app or a web page instead, or nothing (see
+  *Settings*).
 
 **Rows of keys.** Put several Next Event keys next to each other and they
 count off your calendar: the first shows the next (or current) event, the
@@ -116,6 +119,9 @@ Each key and dial has its own settings; keys in a row share theirs.
   that overlap the event on screen. Events starting together chime once.
 - **Flash red in the last 10 seconds** (on by default). Turn off for a key or
   dial that stays steady red until the event starts.
+- **Tap** (keys). What tapping the key opens: your calendar app (the
+  default), another app (calendar apps are listed first; *Other…* picks any
+  app on your Mac), a web page such as your calendar on the web, or nothing.
 
 All-day events are not shown.
 

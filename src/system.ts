@@ -11,6 +11,15 @@ const SANDBOX = process.env.CALENDAR_DECK_SANDBOX === "1";
 export const PRIVACY_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars";
 const SOUNDS_DIR = "/System/Library/Sounds";
 
+/**
+ * The person's default calendar app: the one Calendar's own "Default calendar
+ * app" setting picks, which macOS records as the handler of webcal: links.
+ * Prints its path, or nothing when no app claims the scheme.
+ */
+const DEFAULT_CALENDAR_APP = `ObjC.import("AppKit");
+var u = $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("webcal://"));
+u.isNil() ? "" : u.path.js;`;
+
 type Log = { error(message: string, ...rest: unknown[]): unknown; info(message: string, ...rest: unknown[]): unknown };
 
 export type System = {
@@ -20,7 +29,10 @@ export type System = {
 	 * be opened, which for these means no installed app handles the scheme.
 	 */
 	openApp(url: string): Promise<boolean>;
+	/** Open the default calendar app (see DEFAULT_CALENDAR_APP), else Calendar. */
 	openCalendar(): void;
+	/** Open an app by name or path; false when there is no such app. */
+	launchApp(name: string): Promise<boolean>;
 	play(soundName: string): void;
 };
 
@@ -34,23 +46,38 @@ export function macSystem(log: Log): System {
 			if (err) log.error(`${file} ${args.join(" ")} failed`, err);
 		});
 	};
+	/** `open` with these arguments; false when it failed, which means nothing opened. */
+	const tryOpen = (args: string[]): Promise<boolean> => {
+		// The sandbox acts as if every app were installed, so e2e can hold past
+		// the app open to the browser one.
+		if (SANDBOX) {
+			log.info(`sandbox: not opening ${args.join(" ")}`);
+			return Promise.resolve(true);
+		}
+		return new Promise((resolve) => {
+			execFile("/usr/bin/open", args, (err) => {
+				if (err) log.info(`nothing opened ${args.join(" ")}: ${err.message.trim()}`);
+				resolve(!err);
+			});
+		});
+	};
 	return {
 		open: (target) => run("/usr/bin/open", [target]),
-		openApp: (url) => {
-			// The sandbox acts as if every app were installed, so e2e can hold past
-			// the app open to the browser one.
+		openApp: (url) => tryOpen([url]),
+		openCalendar: () => {
 			if (SANDBOX) {
-				log.info(`sandbox: not opening ${url}`);
-				return Promise.resolve(true);
+				log.info("sandbox: not opening the default calendar app");
+				return;
 			}
-			return new Promise((resolve) => {
-				execFile("/usr/bin/open", [url], (err) => {
-					if (err) log.info(`no app opened ${url}: ${err.message.trim()}`);
-					resolve(!err);
-				});
+			execFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", DEFAULT_CALENDAR_APP], async (err, stdout) => {
+				const app = err ? "" : String(stdout).trim();
+				if (err) log.error("looking up the default calendar app failed", err);
+				if (app && (await tryOpen(["-a", app]))) return;
+				run("/usr/bin/open", ["-a", "Calendar"]);
 			});
 		},
-		openCalendar: () => run("/usr/bin/open", ["-a", "Calendar"]),
+		// A name from settings becomes a process argument: never let it read as an option.
+		launchApp: (name) => (name.startsWith("-") ? Promise.resolve(false) : tryOpen(["-a", name])),
 		play: (name) => {
 			// The name comes from settings and becomes a process argument: keep it a bare file name.
 			const safe = /^[A-Za-z0-9 _-]{1,40}$/.test(name) ? name : "Ping";

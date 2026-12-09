@@ -11,6 +11,7 @@ import streamDeck, {
 } from "@elgato/streamdeck";
 import type { JsonObject, JsonValue } from "@elgato/utils";
 
+import { CALENDAR_APPS, scanApps } from "../apps.js";
 import type { CalendarStore } from "../calendar/store.js";
 import type { KeyController } from "../keys/controller.js";
 import { PRIVACY_PANE, type System } from "../system.js";
@@ -18,7 +19,8 @@ import { PRIVACY_PANE, type System } from "../system.js";
 /**
  * The Next Event key. A thin adapter: every key event goes straight to the
  * KeyController, which owns state and drawing. Only the property inspector's
- * requests (the calendar list, access, a sound preview) are answered here.
+ * requests (the calendar list, access, a sound preview, the apps a tap can
+ * open) are answered here.
  */
 @action({ UUID: "com.matmolni.calendar-deck.key" })
 export class NextEventKey extends SingletonAction<JsonObject> {
@@ -96,6 +98,11 @@ export class NextEventKey extends SingletonAction<JsonObject> {
 			case "previewSound":
 				this.system.play(String(payload.soundName ?? "Ping"));
 				break;
+			case "getApps": {
+				const apps = (await scanApps()).map((app) => ({ ...app, calendar: CALENDAR_APPS.includes(app.name) }));
+				await streamDeck.ui.sendToPropertyInspector({ event: "apps", apps });
+				break;
+			}
 		}
 	}
 

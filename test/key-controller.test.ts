@@ -3,7 +3,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import type { JsonObject } from "@elgato/utils";
 import { Announcer } from "../src/announce.js";
 import type { AuthStatus, CalendarState, MergedEvent } from "../src/calendar/store.js";
-import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike } from "../src/keys/controller.js";
+import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike, tapLink } from "../src/keys/controller.js";
 import { WEB_HOLD_MS } from "../src/links.js";
 import { svgOf } from "../src/lib/svg.js";
 import type { System } from "../src/system.js";
@@ -88,6 +88,8 @@ let store: FakeStore;
 let played: string[];
 let opened: string[];
 let calendarOpened: number;
+/** Apps a tap launched by name, and whether the fake Mac has them. */
+let launched: string[];
 let privacy: string[];
 /** App links the keys tried, and whether the fake Mac has the app. */
 let apps: string[];
@@ -100,6 +102,7 @@ beforeEach(() => {
 	opened = [];
 	played = [];
 	calendarOpened = 0;
+	launched = [];
 	privacy = [];
 	apps = [];
 	appInstalled = false;
@@ -110,6 +113,10 @@ beforeEach(() => {
 			return appInstalled;
 		},
 		openCalendar: () => calendarOpened++,
+		launchApp: async (name) => {
+			launched.push(name);
+			return appInstalled;
+		},
 		play: (name) => played.push(name),
 	};
 	keys = new KeyController({
@@ -214,18 +221,80 @@ test("without the app, the hold opens the browser once, however long it lasts", 
 	assert.match(k.last(), />JOINING</);
 });
 
-test("a tap does nothing: it is reserved for a later action", async () => {
-	const k = key(0);
-	keys.add("k", k, configured);
-	const before = k.images.length;
-	keys.keyDown("k");
+/** A press released before the hold fires. */
+const tapKey = async (id: string) => {
+	keys.keyDown(id);
 	mock.timers.tick(LONG_PRESS_MS / 2);
-	keys.keyUp("k");
+	keys.keyUp(id);
 	mock.timers.tick(LONG_PRESS_MS * 2);
 	await settle();
+};
+
+test("a tap opens the calendar app and joins nothing", async () => {
+	const k = key(0);
+	keys.add("k", k, configured);
+	await tapKey("k");
+	assert.equal(calendarOpened, 1);
 	assert.deepEqual(opened, []);
+	assert.deepEqual(apps, [], "no meeting app was opened");
+	assert.match(k.last(), />OPENING</);
+});
+
+test("a tap set to another app launches it, and says so when it is missing", async () => {
+	const k = key(0);
+	keys.add("k", k, { ...configured, tapAction: "app", tapApp: " Fantastical " });
+	await tapKey("k");
+	assert.deepEqual(launched, ["Fantastical"]);
 	assert.equal(calendarOpened, 0);
-	assert.equal(k.images.length, before, "the key is not redrawn");
+	assert.match(k.last(), />NO APP</);
+});
+
+test("a tap set to a link opens web pages through Stream Deck and app links through macOS", async () => {
+	const k = key(0);
+	keys.add("k", k, { ...configured, tapAction: "url", tapUrl: "calendar.google.com" });
+	await tapKey("k");
+	assert.deepEqual(opened, ["https://calendar.google.com"]);
+	keys.updateSettings("k", { ...configured, tapAction: "url", tapUrl: "x-fantastical3://show" });
+	appInstalled = true;
+	await tapKey("k");
+	assert.deepEqual(apps, ["x-fantastical3://show"]);
+	assert.equal(opened.length, 1);
+	assert.equal(calendarOpened, 0);
+});
+
+test("a tap set to an app or link left blank opens the calendar app", async () => {
+	keys.add("a", key(0), { ...configured, tapAction: "app", tapApp: "  " });
+	keys.add("u", key(0, 1, "other"), { ...configured, tapAction: "url", tapUrl: "" });
+	await tapKey("a");
+	await tapKey("u");
+	assert.equal(calendarOpened, 2);
+	assert.deepEqual([launched, opened, apps], [[], [], []]);
+});
+
+test("a tap set to nothing does nothing, not even a redraw", async () => {
+	const k = key(0);
+	keys.add("k", k, { ...configured, tapAction: "none" });
+	const before = k.images.length;
+	await tapKey("k");
+	assert.equal(calendarOpened, 0);
+	assert.deepEqual(opened, []);
+	assert.equal(k.images.length, before);
+});
+
+test("the tap setting goes to the whole row", async () => {
+	const [k1, k2] = [key(0), key(1)];
+	keys.add("k1", k1, configured);
+	keys.add("k2", k2, configured);
+	keys.updateSettings("k1", { ...configured, tapAction: "none" });
+	await tapKey("k2");
+	assert.equal(calendarOpened, 0);
+});
+
+test("tap links: https:// is assumed only without a scheme", () => {
+	assert.equal(tapLink(" outlook.office.com/calendar "), "https://outlook.office.com/calendar");
+	assert.equal(tapLink("http://intranet/cal"), "http://intranet/cal");
+	assert.equal(tapLink("ms-outlook://"), "ms-outlook://");
+	assert.equal(tapLink("   "), "");
 });
 
 test("holding a later key joins its event's meeting, or opens Calendar when it has no link", async () => {

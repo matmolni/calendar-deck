@@ -23,8 +23,8 @@ import { assignSlots, groupKey } from "./sequence.js";
  * the action only forwards events; this owns every key's settings, its place
  * in a row of keys, its gestures and its image.
  *
- * Gestures: a hold joins, a tap is deliberately left free for a later action.
- * The hold fires the moment LONG_PRESS_MS passes while the key is still down,
+ * Gestures: a hold joins, a tap opens the calendar app (or what the key's
+ * tapAction setting names). The hold fires the moment LONG_PRESS_MS passes while the key is still down,
  * as Stream Deck's own actions do; the key-up after it is ignored, a key-up
  * before it is a tap, and a key-up without a key-down (after a profile
  * switch) does nothing. A hold that opened the meeting's app and is kept
@@ -91,6 +91,9 @@ const ROW_SETTINGS = [
 	"roomBaseUrl",
 	"extraHosts",
 	"blink",
+	"tapAction",
+	"tapApp",
+	"tapUrl",
 ] as const;
 
 const VIEWER = "keys";
@@ -211,8 +214,36 @@ export class KeyController {
 		this.tap(id);
 	}
 
-	/** Reserved: a tap does nothing yet, so it can be given an action later without retraining anyone. */
-	tap(_id: string): void {}
+	/**
+	 * Open what the key's tapAction names: the default calendar app unless set
+	 * otherwise. An app or link left blank falls back to the calendar app.
+	 */
+	tap(id: string): void {
+		const inst = this.#instances.get(id);
+		if (!inst) return;
+		const { system, log } = this.#opts;
+		const { tapAction, tapApp, tapUrl } = inst.cfg;
+		const app = tapApp.trim();
+		const url = tapLink(tapUrl);
+		const failed = () => this.#flash(id, { text: "NO APP", ok: false });
+		if (tapAction === "none") return;
+		this.#flash(id, { text: "OPENING", ok: true });
+		if (tapAction === "app" && app) {
+			log.info(`tap: opening ${app}`);
+			void system.launchApp(app).then((ok) => ok || failed());
+		} else if (tapAction === "url" && url) {
+			log.info(`tap: opening ${url}`);
+			// Web links through Stream Deck; app links through macOS, which knows their apps.
+			if (/^https?:/i.test(url)) {
+				void this.#opts.openUrl(url).catch((err) => log.error(`open ${url} failed: ${err}`));
+			} else {
+				void system.openApp(url).then((ok) => ok || failed());
+			}
+		} else {
+			log.info("tap: opening the calendar app");
+			system.openCalendar();
+		}
+	}
 
 	/**
 	 * Join the online meeting of the event this key shows, in its app when there is one.
@@ -551,4 +582,11 @@ export class KeyController {
 		this.#tick = setTimeout(() => this.render(), delay);
 		this.#tick.unref?.();
 	}
+}
+
+/** A link from settings, with https:// assumed when it has no scheme; "" when blank. */
+export function tapLink(raw: string): string {
+	const url = raw.trim();
+	if (!url) return "";
+	return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
 }

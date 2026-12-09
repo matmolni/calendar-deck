@@ -26,7 +26,7 @@
 				margin: 14px 0 6px;
 				font-weight: 600;
 			}
-			h2:first-of-type { margin-top: 0; }
+			body > h2:first-of-type { margin-top: 0; }
 			.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 			.row label { flex: 1; }
 			select {
@@ -114,6 +114,25 @@
 		<input type="text" id="extraHosts" placeholder="meet.example.com, vc.example.org" style="margin-top: 8px" />
 		<p class="hint">Extra meeting hosts, comma separated. Links on these hosts count as join links.</p>
 
+		<div class="key-only" hidden>
+			<h2>Tap</h2>
+			<div class="row">
+				<label for="tapAction">Tapping the key opens</label>
+				<select id="tapAction">
+					<option value="calendar">your calendar app</option>
+					<option value="app">another app…</option>
+					<option value="url">a web page or link…</option>
+					<option value="none">nothing</option>
+				</select>
+			</div>
+			<div class="row" id="tapAppRow" hidden>
+				<select id="tapApp"></select>
+			</div>
+			<input type="file" id="tapAppFile" hidden />
+			<input type="text" id="tapUrl" placeholder="https://calendar.google.com" hidden />
+			<p class="hint" id="tapHint"></p>
+		</div>
+
 		<h2>Behaviour</h2>
 		<div class="row">
 			<input type="checkbox" id="showRunning" />
@@ -142,7 +161,7 @@
 			</select>
 		</div>
 		<p class="hint key-only" hidden>
-			Hold the key to join its event's online meeting. Next Event keys on the same page with the same
+			Hold the key to join its event's online meeting; tap it for what is set under Tap. Next Event keys on the same page with the same
 			calendars and filters form a row: the first shows the next event, the others the ones after it, left to
 			right, top to bottom. A key you add takes the settings of the key nearest to it.
 		</p>
@@ -163,6 +182,9 @@
 				autoReturnSec: 20,
 				showRunning: true,
 				blink: true,
+				tapAction: "calendar",
+				tapApp: "",
+				tapUrl: "",
 			};
 			const SOUNDS = [
 				"Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero",
@@ -219,11 +241,11 @@
 				const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 				let status;
 				if (rowSize === pageSize) {
-					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link, sound and flash changes here apply to all of them.`;
+					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link, sound, flash and tap changes here apply to all of them.`;
 				} else if (rowSize === 1) {
 					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows events on its own instead of continuing their row.`;
 				} else {
-					status = `This is key ${position} of a row of ${rowSize}; filter, link, sound and flash changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
+					status = `This is key ${position} of a row of ${rowSize}; filter, link, sound, flash and tap changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
 				}
 				$("page-status").textContent = status;
 				$("syncPage").hidden = rowSize === pageSize;
@@ -342,7 +364,104 @@
 				$("hideFree").checked = config.hideFree !== false;
 				$("roomBaseUrl").value = config.roomBaseUrl ?? "";
 				$("extraHosts").value = (config.extraHosts ?? []).join(", ");
+				$("tapAction").value = config.tapAction ?? "calendar";
+				$("tapUrl").value = config.tapUrl ?? "";
+				renderTap();
 			}
+
+			const TAP_HINTS = {
+				calendar:
+					"The default calendar app, as chosen in Calendar › Settings › General; that is Calendar unless you changed it.",
+				app: "Pick an app, or Other… to choose one anywhere on this Mac. Until one is picked, a tap opens your calendar app.",
+				url: "A web page such as your calendar on the web, or an app link. Left empty, a tap opens your calendar app.",
+				none: "A tap does nothing; only holding the key does something.",
+			};
+
+			function renderTap() {
+				const action = $("tapAction").value;
+				$("tapAppRow").hidden = action !== "app";
+				$("tapUrl").hidden = action !== "url";
+				$("tapHint").textContent = TAP_HINTS[action] ?? "";
+				if (action === "app") {
+					requestApps();
+					renderApps();
+				}
+			}
+
+			// ------------------------------------------------------------ the app a tap opens
+			//
+			// The plugin lists the apps in the Applications folders, calendar apps
+			// first; Other… opens the system file dialog for any other app. The
+			// setting holds the app's path (or, set by hand, its name).
+
+			const OTHER = "__other__";
+			/** [{ name, path, calendar }] from the plugin; null until it answers. */
+			let apps = null;
+			let appsRequested = false;
+
+			function requestApps() {
+				if (appsRequested || !websocket || websocket.readyState !== 1) return;
+				appsRequested = true;
+				sendToPlugin({ event: "getApps" });
+			}
+
+			const appName = (path) => path.replace(/\/+$/, "").split("/").pop().replace(/\.app$/, "");
+
+			function renderApps() {
+				const sel = $("tapApp");
+				sel.replaceChildren();
+				const chosen = config.tapApp ?? "";
+				const match = (apps ?? []).find((a) => a.path === chosen || a.name === chosen);
+				if (!chosen) sel.add(new Option("Choose an app…", ""));
+				if (chosen && !match) sel.add(new Option(appName(chosen), chosen));
+				const group = (label, list) => {
+					if (list.length === 0) return;
+					const og = document.createElement("optgroup");
+					og.label = label;
+					for (const a of list) og.append(new Option(a.name, a.path));
+					sel.append(og);
+				};
+				if (apps === null) {
+					const loading = new Option("Loading apps…", "");
+					loading.disabled = true;
+					sel.add(loading);
+				} else {
+					group("Calendar apps", apps.filter((a) => a.calendar));
+					group("All apps", apps.filter((a) => !a.calendar));
+				}
+				sel.add(new Option("Other…", OTHER));
+				sel.value = match ? match.path : chosen;
+			}
+
+			$("tapApp").onchange = () => {
+				const value = $("tapApp").value;
+				if (value === OTHER) {
+					renderApps(); // back to the current app until a file is picked
+					$("tapAppFile").click();
+					return;
+				}
+				config.tapApp = value;
+				persist();
+			};
+
+			$("tapAppFile").onchange = () => {
+				const input = $("tapAppFile");
+				// Stream Deck reports the full path, URL-encoded behind a fake prefix.
+				let path = input.value.replace(/^C:\\fakepath\\/, "");
+				try {
+					path = decodeURIComponent(path);
+				} catch {}
+				input.value = "";
+				path = path.replace(/\/+$/, "");
+				if (!path) return;
+				if (!path.endsWith(".app")) {
+					$("tapHint").textContent = `${appName(path)} is not an app. Pick one whose name ends in .app.`;
+					return;
+				}
+				config.tapApp = path;
+				renderTap();
+				persist();
+			};
 
 			$("openPicker").onclick = openPicker;
 			$("dedupe").onchange = () => {
@@ -362,6 +481,15 @@
 					.value.split(",")
 					.map((h) => h.trim())
 					.filter(Boolean);
+				persist();
+			};
+			$("tapAction").onchange = () => {
+				config.tapAction = $("tapAction").value;
+				renderTap();
+				persist();
+			};
+			$("tapUrl").onchange = () => {
+				config.tapUrl = $("tapUrl").value.trim();
 				persist();
 			};
 			$("showRunning").onchange = () => {
@@ -444,6 +572,11 @@
 					if (data.event === "sendToPropertyInspector" && data.payload?.event === "placement") {
 						readPlacement(data.payload);
 						notifyPicker();
+						return;
+					}
+					if (data.event === "sendToPropertyInspector" && data.payload?.event === "apps") {
+						apps = data.payload.apps ?? [];
+						renderApps();
 						return;
 					}
 					if (data.event === "sendToPropertyInspector" && data.payload?.event === "calendars") {

@@ -61,8 +61,10 @@ they open to install (the README links
 - Key SVG is drawn by Qt: no `<pattern>`, `<clipPath>` or `pathLength`
   (librsvg ignores it too; the ring uses `RING_LENGTH`); translucency only as
   `stroke-opacity`/`fill-opacity`, never 8-digit hex, which Qt reads as #AARRGGBB.
-- Gestures: a hold (`LONG_PRESS_MS`) joins and fires on key-down; a tap is
-  reserved and must stay a no-op until an action is agreed for it. Held on to
+- Gestures: a hold (`LONG_PRESS_MS`) joins and fires on key-down; a tap
+  opens what `tapAction` names (default: the default calendar app, the
+  `webcal:` handler, which Calendar's "Default calendar app" setting sets;
+  Calendar when none). Held on to
   `WEB_HOLD_MS`, a join that went to the app opens in the browser too; the
   dial acts on release, so a press that long skips the app.
 - App links (`appUrl()` in `src/links.ts`) open through `system.openApp`
@@ -96,6 +98,10 @@ they open to install (the README links
   starts witnessed after plugin start, and one chime per 5 s for simultaneous
   starts. It looks at events with `showRunning` forced on, since hiding happens
   at the start. The store's `#armBoundary` wakes on every event's start and end.
+- A tap's app list comes from `scanApps()` (`src/apps.ts`). *Other…* is a
+  hidden `<input type="file">`: Stream Deck reports the pick as
+  `C:\fakepath\` plus the URL-encoded full path, and `.app` bundles can be
+  picked (confirmed on a real deck).
 - The TCC prompt is attributed to Stream Deck and can be shown once per app;
   it is only raised from a hold or dial press, never at startup.
 - Settings were global upstream; the `migrate` deep link copies them onto every

@@ -168,18 +168,21 @@ try {
 		board("03-moved", "k1 moved to the end of the row");
 	});
 
-	await phase("a tap is free, a hold joins", async () => {
+	await phase("a tap opens the calendar app, a hold joins", async () => {
 		const before = openUrls().length;
 		await host.press("k2", 80);
+		await host.waitFor(() => shows("k2", ["OPENING"]), 3000, "OPENING");
+		check("a tap says OPENING", shows("k2", ["OPENING"]));
+		board("04-tap", "tap on the first key");
 		await sleep(700);
-		check("a tap opens nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
+		check("a tap joins nothing", openUrls().length === before, `${openUrls().length - before} openUrl`);
 
 		// The sandbox acts as if the Teams app were installed: a hold opens it
 		// there (logged, not run), and the browser only when held on.
 		await host.press("k2", 1200);
 		await host.waitFor(() => shows("k2", ["JOINING"]), 3000, "JOINING");
 		check("the key confirms with JOINING", shows("k2", ["JOINING"]));
-		board("04-joining", "hold on the first key");
+		board("04a-joining", "hold on the first key");
 		await sleep(300);
 		check("a hold with the app installed leaves the browser alone", openUrls().length === before, `${openUrls().length - before} openUrl`);
 
