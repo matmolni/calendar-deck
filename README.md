@@ -1,8 +1,9 @@
 # CalendarDeck
 
 Your calendar on Stream Deck: the next events from the macOS Calendar on keys
-and on a Stream Deck + dial, with a countdown to each one. Hold a key to join an
-event's online meeting.
+and on a Stream Deck + dial, with a countdown to each one, and all-day events
+on keys of their own. Hold a key to join an event's online meeting; tap it to
+open the event in your calendar.
 
 <img src="docs/images/keys-row.png" width="544" alt="Three Next Event keys in a row: a red key with JOIN for an event starting in 1:30, an amber key 25 minutes out, and a blue key 2 hours 10 minutes out">
 
@@ -29,6 +30,9 @@ dials keep their settings.
 *Hold to allow* (the dial: *Press to allow access*); do that and macOS asks
 whether Elgato Stream Deck may access your calendars. If you said no, the same
 key or dial opens System Settings → Privacy & Security → Calendars instead.
+macOS gives the access to Stream Deck itself, so other Stream Deck plugins can
+read your calendars too once it is granted. CalendarDeck reads them only on
+your Mac and sends nothing anywhere.
 
 ## Keys
 
@@ -45,8 +49,9 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
   flashes (you can turn that off). A running event is green.
 - **The ring** fills as the start approaches, then shows how much of a running
   event has gone.
-- **JOIN** shows when holding the key joins right now; a small camera means
-  the event has a meeting link.
+- **A small camera** means the event has a meeting link; it turns into
+  **JOIN** in the last two minutes and while the event runs. Either way,
+  holding the key joins.
 - **Hold** the key (half a second) to join the event's online meeting: Teams,
   Zoom, Meet, Webex, Discord channels and other links are recognised. Teams,
   Zoom and Discord open straight in their app when it is installed, otherwise
@@ -55,17 +60,17 @@ key or dial opens System Settings → Privacy & Security → Calendars instead.
   **NO LINK**.
 - **Tap** the key to open your calendar app: the one chosen as *Default
   calendar app* in Calendar's settings, which is Calendar unless you changed
-  it. Calendar opens on the key's event, with its details; for a repeating
-  event that is only possible when that one occurrence was changed on its
-  own, so otherwise Calendar just opens. A tap can open another app or a web
-  page instead, or nothing (see *Settings*).
+  it. Calendar opens on the key's event (most repeating events just open
+  Calendar). A tap can open another app or a web page instead, or nothing
+  (see *Settings*).
 
 **Rows of keys.** Put several Next Event keys next to each other and they
 count off your calendar: the first shows the next (or current) event, the
 second the one after it, and so on, left to right, top to bottom. Move or
 remove a key and the others re-order. A key you add takes the settings of the
-key nearest to it, and changing a filter, link or sound setting on one key
-changes it for its whole row. Keys with different calendars form separate rows,
+key nearest to it, and changing any setting but the calendars on one key
+changes it for its whole row (the calendar picker offers to change the row
+too). Keys with different calendars form separate rows,
 so a work row and a home row can share a page. In a key's settings, **Keys on
 this page** shows which row the key is in and can copy its settings to every
 other key on the page.
@@ -82,6 +87,9 @@ for the ones it has no room for.
 *maybe* to, or have not answered yet, are shown with faint diagonal stripes.
 
 <img src="docs/images/key-invitations.png" width="544" alt="The same event accepted, answered maybe and not answered; the last two have faint diagonal stripes">
+
+**STALE** at the top of a key means the calendar could not be read just now;
+the key shows what was last read until it can.
 
 ## All-day events
 
@@ -128,7 +136,9 @@ the way Next Event keys do, and the two kinds can share a page.
   minutes, flashing red in the last 10 seconds, green while running. When an event starts the
   whole strip turns red for two minutes.
 - Long titles scroll.
-- Invitations you have not accepted show *Maybe ·* before the calendar name.
+- Invitations you answered *maybe* to show *Maybe ·* before the calendar name,
+  ones you have not answered *Invite ·*; both get the keys' faint stripes.
+  *Stale ·* means the calendar could not be read just now.
 
 ## Settings
 

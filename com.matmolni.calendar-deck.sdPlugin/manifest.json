@@ -3,7 +3,7 @@
 	"Name": "CalendarDeck",
 	"Version": "0.4.0.0",
 	"Author": "Máté Molnár, René Reimann",
-	"Description": "Your calendar on Stream Deck: the next events from the macOS Calendar, with a live countdown, on keys and Stream Deck + dials. Place several keys side by side and they show the following events in order. Hold a key, or press the dial, to join an online meeting. Reads the macOS Calendar directly, so no calendar feed URLs are needed.",
+	"Description": "Your macOS Calendar on Stream Deck: the next events with a live countdown on keys and Stream Deck + dials, and all-day events such as holidays, birthdays and trips on keys of their own. Place several keys side by side and they show the following events, or the following days, in order. Hold a key or press the dial to join an online meeting; tap to open the event in your calendar. Reads the macOS Calendar directly, so no calendar feed URLs are needed.",
 	"Category": "CalendarDeck",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"Icon": "imgs/plugin/marketplace",
@@ -28,7 +28,7 @@
 			"Name": "Next Event Dial",
 			"UUID": "com.matmolni.calendar-deck.dial",
 			"Icon": "imgs/actions/next-event/icon",
-			"Tooltip": "Next calendar event with a countdown. Rotate to browse upcoming events, press to join its meeting link.",
+			"Tooltip": "Next calendar event with a countdown. Rotate to browse, press to join its meeting, tap the strip to open your calendar.",
 			"Controllers": [
 				"Encoder"
 			],
@@ -51,7 +51,7 @@
 			"Name": "Next Event",
 			"UUID": "com.matmolni.calendar-deck.key",
 			"Icon": "imgs/actions/next-event/icon",
-			"Tooltip": "Next calendar event with a countdown. Place several side by side and they show the following events in order. Hold to join its meeting.",
+			"Tooltip": "Next calendar event with a countdown. Tap to open your calendar, hold to join its meeting. Place several side by side to see the events after it.",
 			"Controllers": [
 				"Keypad"
 			],
@@ -69,7 +69,7 @@
 			"Name": "All-Day Events",
 			"UUID": "com.matmolni.calendar-deck.allday",
 			"Icon": "imgs/actions/all-day/icon",
-			"Tooltip": "Today's all-day events, one at a time: tap for the next. Place several side by side for tomorrow and the days after.",
+			"Tooltip": "Today's all-day events, one at a time: tap for the next, hold to open your calendar. Place several side by side for the days after.",
 			"Controllers": [
 				"Keypad"
 			],
