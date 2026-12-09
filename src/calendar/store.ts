@@ -97,6 +97,8 @@ export type CalendarState = {
 	allDay: AllDayEvent[];
 	/** Local midnight of the probe's "today", epoch seconds. */
 	todayStart: number;
+	/** The next local midnight, epoch seconds: 23 or 25 hours on across a clock change. */
+	tomorrowStart?: number;
 	tz: string;
 	/** True when the last probe failed but we are still serving a warm cache. */
 	stale: boolean;
@@ -208,8 +210,11 @@ const REQUEST_POLL_MS = 1_500;
 const CADENCE_IDLE = 120_000;
 const CADENCE_NEAR = 30_000;
 const CADENCE_EMPTY = 600_000;
-/** Probe burst after start, because CalDAV accounts may not have synced yet. */
-const STARTUP_BURST = [0, 5_000, 20_000, 30_000];
+/**
+ * Probe burst after the first read (the first key appearing), because CalDAV
+ * accounts may not have synced yet: reads at 0, 5, 25 and 55 seconds.
+ */
+const STARTUP_BURST = [5_000, 20_000, 30_000];
 const NEAR_WINDOW_MS = 15 * 60 * 1000;
 const BACKOFF = [5_000, 10_000, 30_000, 60_000];
 
@@ -312,7 +317,10 @@ export function viewKind(kind: StateKind, cfg: Pick<Config, "configured" | "cale
  */
 const SANDBOX = process.env.CALENDAR_DECK_SANDBOX === "1";
 
-type Probe = Record<string, unknown> & { ok?: unknown; mode?: unknown };
+export type Probe = Record<string, unknown> & { ok?: unknown; mode?: unknown };
+
+/** Stands in for osascript in tests: answers one run of the calendar script, given its environment. */
+export type ProbeRunner = (mode: string, env: Record<string, string | undefined>) => Promise<Probe>;
 
 /**
  * Owns the EventKit child process: authorization state, the cache, the probe
@@ -330,6 +338,7 @@ export class CalendarStore {
 		events: [],
 		allDay: [],
 		todayStart: 0,
+		tomorrowStart: 0,
 		tz: "UTC",
 		stale: false,
 		widened: false,
@@ -340,6 +349,8 @@ export class CalendarStore {
 	#midnightTimer?: NodeJS.Timeout;
 	#boundaryTimer?: NodeJS.Timeout;
 	#inFlight?: Promise<void>;
+	/** A settings change arrived during a probe that read the old calendars: read again after it. */
+	#again = false;
 	#requesting = false;
 	#fixture = false;
 	/** Who currently shows calendar data (the dial action, the key controller). */
@@ -354,9 +365,12 @@ export class CalendarStore {
 	/** Days of all-day events the last good probe read. */
 	#allDayRead = 0;
 
-	constructor(scriptPath: string, log: Logger) {
+	readonly #runner?: ProbeRunner;
+
+	constructor(scriptPath: string, log: Logger, runner?: ProbeRunner) {
 		this.#scriptPath = scriptPath;
 		this.#log = log;
+		this.#runner = runner;
 	}
 
 	now(): number {
@@ -385,9 +399,9 @@ export class CalendarStore {
 		else this.#emit();
 	}
 
+	/** The union can only shrink, so what was last read still covers everyone left. */
 	dropSelection(instanceId: string): void {
-		if (!this.#selections.delete(instanceId)) return;
-		if (this.#selections.size > 0) void this.refresh("settings");
+		this.#selections.delete(instanceId);
 	}
 
 	/**
@@ -430,15 +444,16 @@ export class CalendarStore {
 		if (visible) this.#viewers.add(viewer);
 		else this.#viewers.delete(viewer);
 		if (this.#viewers.size === 0) {
-			clearTimeout(this.#timer);
-			this.#timer = undefined;
+			for (const t of [this.#timer, this.#boundaryTimer, this.#midnightTimer]) clearTimeout(t);
+			this.#timer = this.#boundaryTimer = this.#midnightTimer = undefined;
 			return;
 		}
 		if (!this.#started) {
 			this.#started = true;
 			void this.refresh("start");
 		}
-		this.#schedule();
+		// Keys appearing one by one must not use up the startup burst between them.
+		if (!this.#timer && !this.#inFlight) this.#schedule();
 	}
 
 	start(): void {
@@ -450,14 +465,25 @@ export class CalendarStore {
 		this.#log.info(`calendar script: ${this.#scriptPath}`);
 	}
 
-	/** Coalesces concurrent callers onto one in-flight probe. */
+	/**
+	 * Coalesces concurrent callers onto one in-flight probe. With nothing on
+	 * screen, only a press or a key appearing reads the calendar.
+	 */
 	refresh(reason: RefreshReason): Promise<void> {
 		if (this.#fixture) return Promise.resolve();
 		if (this.#state.kind === "misconfigured") return Promise.resolve();
 		if (this.#requesting) return Promise.resolve();
-		if (this.#inFlight) return this.#inFlight;
+		if (this.#viewers.size === 0 && !["start", "appear", "press"].includes(reason)) return Promise.resolve();
+		if (this.#inFlight) {
+			if (reason === "settings") this.#again = true;
+			return this.#inFlight;
+		}
 		this.#inFlight = this.#probe(reason).finally(() => {
 			this.#inFlight = undefined;
+			if (this.#again) {
+				this.#again = false;
+				void this.refresh("settings");
+			}
 		});
 		return this.#inFlight;
 	}
@@ -551,26 +577,30 @@ export class CalendarStore {
 
 	// ---------------------------------------------------------------- internals
 
+	/** Access is gone: forget what was read, so nothing chimes or shows from it. */
+	#noAccess(status: AuthStatus): void {
+		const kind = status === 0 ? "needs-consent" : "denied";
+		if (kind === "needs-consent") this.#log.info("calendar access not yet granted — press the dial to request it");
+		else this.#log.warn(`calendar access unavailable (EKAuthorizationStatus ${status})`);
+		this.#set({ kind, events: [], allDay: [], stale: false });
+	}
+
 	async #probe(reason: RefreshReason): Promise<void> {
 		try {
-			const status = Number((await this.#run("status", TIMEOUT_STATUS)).status) as AuthStatus;
-			if (status === 0) {
-				this.#log.info("calendar access not yet granted — press the dial to request it");
-				this.#set({ kind: "needs-consent", stale: false });
-				return;
-			}
-			if (status !== 3) {
-				this.#log.warn(`calendar access unavailable (EKAuthorizationStatus ${status})`);
-				this.#set({ kind: "denied", stale: false });
-				return;
-			}
-
+			// Nothing ticked anywhere: nothing to read, only whether access is there.
 			if (this.#union().length === 0) {
-				this.#set({ kind: "no-calendars", events: [], allDay: [], stale: false });
+				const status = Number((await this.#run("status", TIMEOUT_STATUS)).status) as AuthStatus;
+				if (status !== 3) this.#noAccess(status);
+				else this.#set({ kind: "no-calendars", events: [], allDay: [], stale: false });
 				return;
 			}
 
+			// The query checks access itself: one osascript per probe, not two.
 			const p = await this.#run("query", TIMEOUT_QUERY);
+			if (p.ok !== true && p.reason === "not-authorized") {
+				this.#noAccess(Number(p.status) as AuthStatus);
+				return;
+			}
 			if (p.ok !== true) {
 				if (p.reason === "no-matching-calendars") {
 					this.#set({ kind: "no-calendars", events: [], allDay: [], stale: false });
@@ -596,6 +626,7 @@ export class CalendarStore {
 				events,
 				allDay,
 				todayStart: Number(p.todayStart),
+				tomorrowStart: Number(p.tomorrowStart) || Number(p.todayStart) + 86_400,
 				tz: typeof p.tz === "string" ? p.tz : "UTC",
 				widened: p.widened === true,
 				stale: false,
@@ -603,6 +634,12 @@ export class CalendarStore {
 				error: undefined,
 			});
 			this.#log.debug(`probe(${reason}): ${events.length} events, widened=${p.widened}`);
+			// Node keeps the time zone it started in; All-Day keys count days in
+			// local time, so follow the Mac when it moves (travel).
+			if (typeof p.tz === "string" && p.tz && p.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone) {
+				this.#log.info(`time zone is now ${p.tz}`);
+				process.env.TZ = p.tz;
+			}
 			this.#armMidnight();
 			this.#armBoundary();
 		} catch (err) {
@@ -665,16 +702,19 @@ export class CalendarStore {
 		if (this.#burstIndex < STARTUP_BURST.length) return STARTUP_BURST[this.#burstIndex++]!;
 		const { kind, events } = this.#state;
 		if (kind === "empty" || kind === "no-calendars") return CADENCE_EMPTY;
-		const next = events[0];
-		if (!next) return CADENCE_EMPTY;
-		const until = next.start * 1000 - this.now();
-		return until <= NEAR_WINDOW_MS ? CADENCE_NEAR : CADENCE_IDLE;
+		// The next start ahead, not an event already running: that would keep
+		// the fast cadence on for as long as anything runs. Boundary timers
+		// cover the ends.
+		const now = this.now();
+		const next = events.find((e) => e.start * 1000 > now && e.rsvp !== "declined");
+		if (!next) return events.length > 0 ? CADENCE_IDLE : CADENCE_EMPTY;
+		return next.start * 1000 - now <= NEAR_WINDOW_MS ? CADENCE_NEAR : CADENCE_IDLE;
 	}
 
 	/** The "tomorrow"/"in 3 d" labels go stale at local midnight. */
 	#armMidnight(): void {
 		clearTimeout(this.#midnightTimer);
-		const nextMidnight = (this.#state.todayStart + 86_400) * 1000 + 2_000;
+		const nextMidnight = (this.#state.tomorrowStart || this.#state.todayStart + 86_400) * 1000 + 2_000;
 		const delay = nextMidnight - this.now();
 		if (delay <= 0 || delay > 36 * 3600 * 1000) return;
 		this.#midnightTimer = setTimeout(() => void this.refresh("midnight"), delay);
@@ -708,9 +748,10 @@ export class CalendarStore {
 
 	#spawn(mode: string, timeout: number): { promise: Promise<Probe>; kill: () => void } {
 		if (SANDBOX) {
-			return { promise: Promise.resolve({ ok: mode === "status", mode, status: 0 }), kill: () => {} };
+			const answer = mode === "status" ? { ok: true, mode, status: 0 } : { ok: false, mode, status: 0, reason: "not-authorized" };
+			return { promise: Promise.resolve(answer), kill: () => {} };
 		}
-		const env: NodeJS.ProcessEnv = { ...process.env, CALX_MODE: mode };
+		const env: NodeJS.ProcessEnv = { ...(this.#runner ? {} : process.env), CALX_MODE: mode };
 		if (mode === "query") {
 			env.CALX_DAYS = "7";
 			env.CALX_MAX = "60";
@@ -718,6 +759,7 @@ export class CalendarStore {
 			const allDayDays = this.#allDayDays();
 			if (allDayDays > 0) env.CALX_ALLDAY_DAYS = String(allDayDays);
 		}
+		if (this.#runner) return { promise: this.#runner(mode, env), kill: () => {} };
 		let child: ReturnType<typeof execFile> | undefined;
 		const promise = new Promise<Probe>((resolve, reject) => {
 			child = execFile(

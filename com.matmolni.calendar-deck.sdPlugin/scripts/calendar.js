@@ -155,6 +155,8 @@ function main() {
 	var store = $.EKEventStore.alloc.init;
 	var nscal = $.NSCalendar.currentCalendar;
 	var todayStart = nscal.startOfDayForDate($.NSDate.date);
+	// Not todayStart + 24 h: a day with a clock change is 23 or 25 hours long.
+	var tomorrowStart = nscal.dateByAddingUnitValueToDateOptions(16 /* NSCalendarUnitDay */, 1, todayStart, 0);
 
 	// NOTE: $([]) behaves identically to $() (= ALL calendars), so an empty
 	// selection must be rejected explicitly and never passed through.
@@ -263,6 +265,7 @@ function main() {
 		status: status,
 		now: Math.round($.NSDate.date.timeIntervalSince1970),
 		todayStart: Math.round(todayStart.timeIntervalSince1970),
+		tomorrowStart: Math.round(tomorrowStart.timeIntervalSince1970),
 		tz: str($.NSTimeZone.localTimeZone.name),
 		widened: widened,
 		events: events,
