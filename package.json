@@ -1,6 +1,6 @@
 {
 	"name": "calendar-deck",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "CalendarDeck: your macOS Calendar on Stream Deck keys and Stream Deck + dials, counting down to the next events.",
 	"type": "module",
 	"private": true,
