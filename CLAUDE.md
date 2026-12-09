@@ -1,7 +1,7 @@
 # Working in this repo
 
-CalendarDeck: Stream Deck keys (Next Event) and a Stream Deck + dial (Next
-Event Dial) showing the macOS Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
+CalendarDeck: Stream Deck keys (Next Event, All-Day Events) and a Stream
+Deck + dial (Next Event Dial) showing the macOS Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
 derpixler's dial plugin; the keys follow the conventions of
 ~/Projects/StreamDeck/streamdeck-plugin-template (read its docs/GUIDE.md before
 designing keys). README.md is for users: features and install only. Development
@@ -115,6 +115,18 @@ they open to install (the README links
   picked (confirmed on a real deck).
 - The TCC prompt is attributed to Stream Deck and can be shown once per app;
   it is only raised from a hold or dial press, never at startup.
+- All-day events travel apart from timed ones: the probe returns them in
+  their own `allDay` list (state `allDay`), so nothing that counts down,
+  chimes or arms timers sees them. They are only read while All-Day keys
+  ask: `AllDayController` sets the store's reach (`setAllDayReach`) to its
+  longest row, and the probe reads that many days from today's midnight
+  (`CALX_ALLDAY_DAYS`). `shapeAllDay()` (`src/calendar/days.ts`) keeps Free
+  events, unlike `shapeEvents()`.
+- All-Day keys (`src/keys/all-day.ts`) have their own controller and rows
+  (`allDayGroupKey`: calendars and dedupe); slot n is the local day n days
+  from today. `AllDayKey` is `NextEventKey` under another UUID: the same
+  adapter and inspector, which hides what does not apply (`.events-only`).
+  A key's place in its day's events resets when the day changes.
 - Settings were global upstream; the `migrate` deep link copies them onto every
   visible dial (overwrites).
 
@@ -137,7 +149,9 @@ they open to install (the README links
 
 Deep links (`open "streamdeck://plugins/message/com.matmolni.calendar-deck/<cmd>"`):
 
-- `fixture=<name>`: `sequence`, `final` (flashes in 10 s), `imminent`, `starting`, `running`, `overlap`,
+- `fixture=<name>`: `allday` (all-day events over five days, with the
+  sequence's timed ones), `allday-busy` (12, 7, 8, 4 and 2 a day: the side
+  marks at their fullest), `sequence`, `final` (flashes in 10 s), `imminent`, `starting`, `running`, `overlap`,
   `invites`, `empty`, `stale`, `denied`, `consent`, `probe-error`. Freezes the
   probe until `fixture=live`. Sample events use `SAMPLE_CALENDAR`, so they show
   whatever calendars a key has.

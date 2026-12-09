@@ -216,8 +216,41 @@ function main() {
 		return out;
 	}
 
+	// All-day events, only when a key asks for them (CALX_ALLDAY_DAYS > 0):
+	// from today's midnight, so today's are included although they began
+	// before now, through the last day asked for. Their own list, so they
+	// never take a timed event's place under MAX or count towards widening.
+	function collectAllDay(days) {
+		// An hour over, in case a daylight saving change shortens the span.
+		var until = todayStart.dateByAddingTimeInterval(86400 * days + 3600);
+		var pred = store.predicateForEventsWithStartDateEndDateCalendars(todayStart, until, cals);
+		var evs = store.eventsMatchingPredicate(pred).sortedArrayUsingSelector("compareStartDateWithEvent:");
+		var n = Number(evs.count), out = [];
+		for (var i = 0; i < n && out.length < 200; i++) {
+			var e = evs.objectAtIndex(i);
+			if (e.isAllDay !== true) continue;
+			if (Number(e.status) === 3) continue; // EKEventStatusCanceled
+			var sd = e.startDate, ed = e.endDate;
+			if (sd.isNil() || ed.isNil()) continue;
+			out.push({
+				id: str(e.eventIdentifier),
+				title: (str(e.title) || "(no title)").slice(0, 120),
+				start: Math.round(sd.timeIntervalSince1970),
+				end: Math.round(ed.timeIntervalSince1970),
+				availability: Number(e.availability),
+				calId: str(e.calendar.calendarIdentifier),
+				calName: str(e.calendar.title),
+				rsvp: rsvpOf(e),
+				recurring: e.hasRecurrenceRules === true,
+			});
+		}
+		return out;
+	}
+
 	var days = Number(env("CALX_DAYS", "7"));
 	var events = collect(days);
+	var allDayDays = Math.min(Number(env("CALX_ALLDAY_DAYS", "0")) || 0, 400);
+	var allDay = allDayDays > 0 ? collectAllDay(allDayDays) : [];
 	var widened = false;
 	if (events.length < 5 && days < 35) {
 		events = collect(35);
@@ -233,6 +266,8 @@ function main() {
 		tz: str($.NSTimeZone.localTimeZone.name),
 		widened: widened,
 		events: events,
+		allDayDays: allDayDays,
+		allDay: allDay,
 	});
 }
 

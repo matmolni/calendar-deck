@@ -19,7 +19,8 @@ You need macOS 12 or later and Stream Deck 7.1 or later.
    from the [latest release](https://github.com/matmolni/calendar-deck/releases/latest).
 2. Open the downloaded file. Stream Deck asks whether to install CalendarDeck.
 3. In the Stream Deck app, find **CalendarDeck** in the action list and drag
-   **Next Event** onto a key, or **Next Event Dial** onto a Stream Deck + dial.
+   **Next Event** or **All-Day Events** onto a key, or **Next Event Dial** onto
+   a Stream Deck + dial.
 
 To update, download the new release and open it the same way. Your keys and
 dials keep their settings.
@@ -82,6 +83,32 @@ for the ones it has no room for.
 
 <img src="docs/images/key-invitations.png" width="544" alt="The same event accepted, answered maybe and not answered; the last two have faint diagonal stripes">
 
+## All-day events
+
+<img src="docs/images/all-day-row.png" width="904" alt="Five All-Day Events keys: today, the first of two events, a three-day trip, with its first day lit in a bar of three days; tomorrow and Wednesday the same trip, the next day lit each time; Thursday with nothing on, a faint calendar page with the date; Friday a birthday">
+
+The **All-Day Events** key shows today's all-day events: holidays,
+birthdays, trips, days off.
+
+- **The title** fills the middle; the top says which day it is.
+- **Several on one day:** the key shows one at a time. Both sides of its
+  frame carry a dot per event, and the dot for the one shown is lit: the top
+  one first. On a day with more than seven, a dot stands for the first and
+  the last, and for the rest a lit dot slides down the bar between them. **Tap** for the next; after the last it starts over.
+- **Over several days:** a bar of days below the title, this day lit, with
+  the days before and after it (up to three each way; it fades out when the
+  event goes on longer). Its ends are rounded right over on the event's
+  first and last day.
+- **One day:** below the title is the event's calendar.
+- **Nothing on:** a faint calendar page with the date.
+- **Hold** the key to open your calendar app on the event shown, or what the
+  *Tap* setting says.
+
+**Rows of days.** Put several All-Day Events keys next to each other and they
+count off days: the first is today, the next tomorrow, and the ones after are
+named by weekday (from a week out, with the date: `Wed 16`). They form rows
+the way Next Event keys do, and the two kinds can share a page.
+
 ## Dial (Stream Deck +)
 
 <img src="docs/images/dial.png" width="894" alt="Four dial strips: an event 2 hours away in grey, one 9 minutes away in orange, one that just started with the strip turned red, and a running event in green">
@@ -128,7 +155,10 @@ Each key and dial has its own settings; keys in a row share theirs.
   default), another app (calendar apps are listed first; *Other…* picks any
   app on your Mac), a web page such as your calendar on the web, or nothing.
 
-All-day events are not shown.
+Next Event keys and the dial count down to timed events; all-day events show
+on All-Day Events keys. Their settings are the calendars, *Collapse
+duplicates* and *Tap*; events marked "Free" are always shown there, since
+holidays and birthdays usually are.
 
 ## Credits
 

@@ -64,6 +64,24 @@
 					"ShowTitle": false
 				}
 			]
+		},
+		{
+			"Name": "All-Day Events",
+			"UUID": "com.matmolni.calendar-deck.allday",
+			"Icon": "imgs/actions/all-day/icon",
+			"Tooltip": "Today's all-day events, one at a time: tap for the next. Place several side by side for tomorrow and the days after.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"PropertyInspectorPath": "ui/next-event.html",
+			"States": [
+				{
+					"Image": "imgs/actions/all-day-key/key",
+					"ShowTitle": false
+				}
+			]
 		}
 	],
 	"URL": "https://github.com/matmolni/calendar-deck"

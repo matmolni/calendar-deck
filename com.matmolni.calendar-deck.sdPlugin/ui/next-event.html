@@ -100,11 +100,12 @@
 			<input type="checkbox" id="dedupe" />
 			<label for="dedupe">Collapse duplicates across calendars</label>
 		</div>
-		<div class="row">
+		<div class="row events-only">
 			<input type="checkbox" id="hideFree" />
 			<label for="hideFree">Hide events marked “Free”</label>
 		</div>
 
+		<div class="events-only">
 		<h2>Meeting links</h2>
 		<input type="text" id="roomBaseUrl" placeholder="https://meet.example.com" />
 		<p class="hint">
@@ -113,6 +114,7 @@
 		</p>
 		<input type="text" id="extraHosts" placeholder="meet.example.com, vc.example.org" style="margin-top: 8px" />
 		<p class="hint">Extra meeting hosts, comma separated. Links on these hosts count as join links.</p>
+		</div>
 
 		<div>
 			<h2>Tap</h2>
@@ -133,6 +135,7 @@
 			<p class="hint" id="tapHint"></p>
 		</div>
 
+		<div class="events-only">
 		<h2>Behaviour</h2>
 		<div class="row">
 			<input type="checkbox" id="showRunning" />
@@ -165,11 +168,21 @@
 			calendars and filters form a row: the first shows the next event, the others the ones after it, left to
 			right, top to bottom. A key you add takes the settings of the key nearest to it.
 		</p>
+		</div>
+		<p class="hint all-day-only" hidden>
+			The key shows its day's all-day events one at a time; when there are several, the dots on its sides show
+			which one, and a tap shows the next.
+			A hold opens what is set under Tap. All-Day keys on the
+			same page with the same calendars form a row: the first shows today, the next tomorrow, then the days after,
+			left to right, top to bottom. A key you add takes the settings of the key nearest to it.
+		</p>
 
 		<script>
 			let websocket = null;
 			let uuid = null;
 			let controller = "Encoder";
+			/** The All-Day key shares this page; it has no meeting links, filters for Free or sounds. */
+			let allDay = false;
 			let config = {
 				configured: false,
 				calendarIds: [],
@@ -239,13 +252,17 @@
 				if (!show) return;
 				const others = pageSize - 1;
 				const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+				const kind = allDay ? "All-Day" : "Next Event";
+				const shared = allDay ? "Duplicate and tap changes" : "Filter, link, sound, flash and tap changes";
+				const inTurn = allDay ? "today and the days after" : "the next events";
+				const alone = allDay ? "counts days" : "shows events";
 				let status;
 				if (rowSize === pageSize) {
-					status = `This is key ${position} of ${rowSize}. All ${pageSize} Next Event keys on this page have the same settings, so they show the next events in turn. Filter, link, sound, flash and tap changes here apply to all of them.`;
+					status = `This is key ${position} of ${rowSize}. All ${pageSize} ${kind} keys on this page have the same settings, so they show ${inTurn} in turn. ${shared} here apply to all of them.`;
 				} else if (rowSize === 1) {
-					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it shows events on its own instead of continuing their row.`;
+					status = `This key’s settings differ from the other ${plural(others, "key")} on this page, so it ${alone} on its own instead of continuing their row.`;
 				} else {
-					status = `This is key ${position} of a row of ${rowSize}; filter, link, sound, flash and tap changes here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it shows" : "they show"} events separately.`;
+					status = `This is key ${position} of a row of ${rowSize}; ${shared.toLowerCase()} here apply to the whole row. ${plural(pageSize - rowSize, "other key")} on this page ${pageSize - rowSize === 1 ? "has" : "have"} different settings, so ${pageSize - rowSize === 1 ? "it" : "they"} ${allDay ? "count days" : "show events"} separately.`;
 				}
 				$("page-status").textContent = status;
 				$("syncPage").hidden = rowSize === pageSize;
@@ -528,10 +545,15 @@
 				try {
 					controller = JSON.parse(inActionInfo).payload?.controller ?? controller;
 				} catch {}
+				try {
+					allDay = /\.allday$/.test(JSON.parse(inActionInfo).action ?? "");
+				} catch {}
 				const onKey = controller === "Keypad";
 				for (const el of document.querySelectorAll(".dial-only")) el.hidden = onKey;
-				for (const el of document.querySelectorAll(".key-only")) el.hidden = !onKey;
-				if (onKey) $("tapLabel").textContent = "Tapping the key opens";
+				for (const el of document.querySelectorAll(".key-only")) el.hidden = !onKey || allDay;
+				for (const el of document.querySelectorAll(".events-only")) el.hidden = allDay;
+				for (const el of document.querySelectorAll(".all-day-only")) el.hidden = !allDay;
+				if (onKey) $("tapLabel").textContent = allDay ? "Holding the key opens" : "Tapping the key opens";
 
 				websocket = new WebSocket(`ws://127.0.0.1:${inPort}`);
 				websocket.onopen = () => {

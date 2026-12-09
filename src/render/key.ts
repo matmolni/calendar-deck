@@ -29,14 +29,14 @@ import {
  */
 
 /** Neutrals, and one saturated colour per urgency band. */
-const BG = "#101216";
-const TRACK = "#2a2e36";
+export const BG = "#101216";
+export const TRACK = "#2a2e36";
 /** Pinstripes on the dark key: a grey only just off the background. */
 const STRIPE = "#1f2228";
-const TEXT = "#f2f4f7";
-const DIM = "#9aa1ab";
+export const TEXT = "#f2f4f7";
+export const DIM = "#9aa1ab";
 const SUB = "#c9ced6";
-const AMBER = "#ffaa00";
+export const AMBER = "#ffaa00";
 const YELLOW = "#ffcc00";
 /**
  * Leans orange on purpose: the MK.2 LCD pulls red towards pink, and a pure
@@ -105,7 +105,7 @@ export type KeyMessageKind =
 
 export type KeyView = KeyEventView | { kind: KeyMessageKind; widened?: boolean };
 
-function text(x: number, y: number, value: string, size: number, fill: string, weight = 700, anchor = "middle"): string {
+export function text(x: number, y: number, value: string, size: number, fill: string, weight = 700, anchor = "middle"): string {
 	return `<text x="${x}" y="${y}" ${FONT} font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(value)}</text>`;
 }
 
@@ -136,7 +136,7 @@ const TITLE_FITS: ReadonlyArray<readonly [size: number, lines: number]> = [
  * textWidth is calibrated at weight 600; the key's bold system font runs about
  * a tenth wider (measured on the README renders).
  */
-const titleWidth = (s: string, size: number): number => textWidth(s, size) * 1.1;
+export const titleWidth = (s: string, size: number): number => textWidth(s, size) * 1.1;
 
 /**
  * Greedy wrap at spaces into lines no wider than TITLE_W; a word wider than a
@@ -192,7 +192,7 @@ export function fitTitle(title: string): { lines: string[]; size: number } {
 }
 
 /** The fitted title, centred in the band between the top row and the time left. */
-function titleBlock(title: string, color: string): string {
+export function titleBlock(title: string, color: string): string {
 	const { lines, size } = fitTitle(title);
 	const lh = size * 1.08;
 	const cap = size * 0.72;
@@ -204,7 +204,7 @@ function titleBlock(title: string, color: string): string {
  * Translucency is always stroke-opacity, never an 8-digit hex colour: Qt,
  * which draws keys in Stream Deck, reads #RRGGBBAA as #AARRGGBB.
  */
-function ring(color: string | null, fill: number, track = TRACK, trackOpacity = 1): string {
+export function ring(color: string | null, fill: number, track = TRACK, trackOpacity = 1): string {
 	const fade = trackOpacity < 1 ? ` stroke-opacity="${trackOpacity}"` : "";
 	const base = `<path d="${RING}" fill="none" stroke="${track}" stroke-width="6"${fade}/>`;
 	if (!color || fill <= 0) return base;
@@ -226,7 +226,7 @@ function pill(label: string, bg: string): string {
  * than a <pattern>, which Qt's SVG renderer does not support; lines running
  * off the canvas are simply cut by it.
  */
-function stripes(color = STRIPE, opacity = 1): string {
+export function stripes(color = STRIPE, opacity = 1): string {
 	let d = "";
 	for (let x = -KEY + 9; x < KEY; x += 18) d += `M${x} ${KEY}L${x + KEY} 0`;
 	const fade = opacity < 1 ? ` stroke-opacity="${opacity}"` : "";
@@ -254,7 +254,7 @@ function camera(color: string): string {
 }
 
 /** A message key's big figure, optionally followed by a smaller unit ("25" "min"). */
-function figure(value: string, color: string, suffix = "", suffixColor = DIM): string {
+export function figure(value: string, color: string, suffix = "", suffixColor = DIM): string {
 	const suffixW = suffix ? width(suffix, 18, 0.55) + 4 : 0;
 	const size = Math.max(22, Math.min(44, Math.floor((INNER - suffixW) / ([...value].length * 0.58))));
 	const tail = suffix ? `<tspan font-size="18" font-weight="600" fill="${suffixColor}" dx="4">${esc(suffix)}</tspan>` : "";
@@ -316,7 +316,7 @@ function bottom(lines: string[], color: string, size = 17): string {
 }
 
 /** A word in a band at the bottom, briefly, after a hold ("JOINING", "NO LINK"). */
-function flashBand(flash: KeyFlash, bg: string): string {
+export function flashBand(flash: KeyFlash, bg: string): string {
 	const fill = flash.ok ? GREEN : AMBER;
 	return `<rect x="14" y="100" width="116" height="30" rx="9" fill="${fill}" stroke="${bg}" stroke-width="2"/>${text(72, 121, flash.text, 18, inkOn(fill), 800)}`;
 }

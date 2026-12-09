@@ -38,6 +38,7 @@ class FakeStore implements StoreLike {
 	state: CalendarState = {
 		kind: "ready",
 		events: [ev("a", 25, "Standup", [TEAMS]), ev("b", 90, "Design Crit"), ev("c", 240, "Planning")],
+		allDay: [],
 		todayStart: Math.round(new Date(NOW).setHours(0, 0, 0, 0) / 1000),
 		tz: "Europe/Budapest",
 		stale: false,

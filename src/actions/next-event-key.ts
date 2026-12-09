@@ -16,6 +16,20 @@ import type { CalendarStore } from "../calendar/store.js";
 import type { KeyController } from "../keys/controller.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 
+/** What a key action forwards to: the controller of its kind of key. */
+export type KeyRows = Pick<
+	KeyController,
+	| "add"
+	| "remove"
+	| "updateSettings"
+	| "keyDown"
+	| "keyUp"
+	| "applyCalendarsToRow"
+	| "placement"
+	| "syncPage"
+	| "ensureDefaultSelection"
+>;
+
 /**
  * The Next Event key. A thin adapter: every key event goes straight to the
  * KeyController, which owns state and drawing. Only the property inspector's
@@ -25,7 +39,7 @@ import { PRIVACY_PANE, type System } from "../system.js";
 @action({ UUID: "com.matmolni.calendar-deck.key" })
 export class NextEventKey extends SingletonAction<JsonObject> {
 	constructor(
-		private readonly keys: KeyController,
+		private readonly keys: KeyRows,
 		private readonly store: CalendarStore,
 		private readonly system: System,
 	) {
@@ -116,3 +130,10 @@ export class NextEventKey extends SingletonAction<JsonObject> {
 		});
 	}
 }
+
+/**
+ * The All-Day key: the same adapter in front of the AllDayController, which
+ * has the same shape, and the same inspector.
+ */
+@action({ UUID: "com.matmolni.calendar-deck.allday" })
+export class AllDayKey extends NextEventKey {}

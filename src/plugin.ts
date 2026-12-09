@@ -1,9 +1,10 @@
 import streamDeck from "@elgato/streamdeck";
 import { fileURLToPath } from "node:url";
 import { NextEventDial } from "./actions/next-event-dial.js";
-import { NextEventKey } from "./actions/next-event-key.js";
+import { AllDayKey, NextEventKey } from "./actions/next-event-key.js";
 import { Announcer } from "./announce.js";
-import { CalendarStore, type MergedEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
+import { type AllDayEvent, CalendarStore, type MergedEvent, SAMPLE_CALENDAR } from "./calendar/store.js";
+import { AllDayController } from "./keys/all-day.js";
 import { KeyController } from "./keys/controller.js";
 import { macSystem } from "./system.js";
 
@@ -30,6 +31,14 @@ const keys = new KeyController({
 	log: streamDeck.logger,
 });
 streamDeck.actions.registerAction(new NextEventKey(keys, store, system));
+
+const allDayKeys = new AllDayController({
+	store,
+	system,
+	openUrl: (url) => streamDeck.system.openUrl(url),
+	log: streamDeck.logger,
+});
+streamDeck.actions.registerAction(new AllDayKey(allDayKeys, store, system));
 
 // The authoritative wake signal: a timer that fired late or early renders
 // correct values either way, but the cache still needs a forced probe.
@@ -68,6 +77,15 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		for (const k of keys.describe()) {
 			const what = k.view.kind === "event" ? `"${k.view.event.title}"` : k.view.kind;
 			streamDeck.logger.info(`  key ${k.id.slice(0, 8)} slot=${k.slot} ${what}`);
+		}
+		for (const k of allDayKeys.describe()) {
+			const v = k.view;
+			const what = v.kind === "day" ? `${v.label}: ${v.event ? `"${v.event.title}" ${v.index + 1}/${v.count}` : "nothing"}` : v.kind;
+			streamDeck.logger.info(`  all-day key ${k.id.slice(0, 8)} slot=${k.slot} ${what}`);
+		}
+		streamDeck.logger.info(`  all-day events read: ${st.allDay.length}`);
+		for (const e of st.allDay.slice(0, 12)) {
+			streamDeck.logger.info(`    ${new Date(e.start * 1000).toDateString()} → ${new Date(e.end * 1000).toString()} "${e.title}" (${e.calName}) avail=${e.availability} rsvp=${e.rsvp ?? "?"}`);
 		}
 		st.events.slice(0, 12).forEach((e, i) => {
 			const startsIn = Math.round((e.start * 1000 - now) / 60_000);
@@ -128,7 +146,70 @@ function applyFixture(name: string): void {
 		...over,
 	});
 
+	/** An all-day sample from `first` to `last` days from today, ending as EventKit's do: 23:59:59 of its last day. */
+	const day = (offset: number): number => {
+		const d = new Date(nowSec * 1000);
+		d.setHours(0, 0, 0, 0);
+		d.setDate(d.getDate() + offset);
+		return Math.round(d.getTime() / 1000);
+	};
+	const allDay = (first: number, last: number, title: string, calName: string, over: Partial<AllDayEvent> = {}): AllDayEvent => ({
+		id: `fixture-allday-${first}-${title}`,
+		title,
+		start: day(first),
+		end: day(last + 1) - 1,
+		availability: 1,
+		calId: SAMPLE_CALENDAR,
+		calName,
+		...over,
+	});
+
 	switch (name) {
+		case "allday":
+			// For a row of All-Day keys: three events today (one not answered), one
+			// running on into tomorrow, an empty day, then a two-day offsite. The
+			// timed events are the sequence's, for Next Event keys beside them.
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [fake(90, "Sprint Review", 1, true), fake(1_800, "Design Crit"), fake(7_200, "1:1 with Lead")],
+				allDay: [
+					allDay(-1, 1, "Christmas Market", "Family"),
+					allDay(0, 0, "Mum's birthday", "Birthdays"),
+					allDay(0, 0, "Release freeze", "Work", { rsvp: "pending" }),
+					allDay(3, 4, "Team Offsite", "Work", { availability: 0 }),
+					allDay(4, 4, "Office closed", "Work", { rsvp: "declined" }),
+				],
+			});
+			break;
+		case "allday-busy": {
+			// Busy days, to see the side marks on a deck: 12 today (dot, dash, dot),
+			// 7 tomorrow (the most as dots), 8 the day after (the fewest as a dash),
+			// then 4 and 2, with one event over all five days for the day bar.
+			const many = (offset: number, n: number): AllDayEvent[] =>
+				Array.from({ length: n - 1 }, (_, k) => allDay(offset, offset, `Event ${k + 2} of ${n}`, "Fixture"));
+			store.injectState({
+				kind: "ready",
+				stale: false,
+				tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+				todayStart,
+				lastProbeAt: Date.now(),
+				events: [fake(90, "Sprint Review", 1, true), fake(1_800, "Design Crit"), fake(7_200, "1:1 with Lead")],
+				allDay: [
+					// Starts earliest, so it is each day's first.
+					allDay(-1, 4, "Conference", "Work"),
+					...many(0, 12),
+					...many(1, 7),
+					...many(2, 8),
+					...many(3, 4),
+					...many(4, 2),
+				],
+			});
+			break;
+		}
 		case "imminent":
 			store.injectState({
 				kind: "ready",
@@ -230,7 +311,7 @@ function applyFixture(name: string): void {
 			});
 			break;
 		case "empty":
-			store.injectState({ kind: "empty", events: [], stale: false, widened: true });
+			store.injectState({ kind: "empty", events: [], allDay: [], stale: false, widened: true });
 			break;
 		case "denied":
 			store.injectState({ kind: "denied", events: [], stale: false });
@@ -239,7 +320,7 @@ function applyFixture(name: string): void {
 			store.injectState({ kind: "needs-consent", events: [], stale: false });
 			break;
 		case "probe-error":
-			store.injectState({ kind: "error", events: [], stale: true, error: "fixture" });
+			store.injectState({ kind: "error", events: [], allDay: [], lastProbeAt: 0, stale: true, error: "fixture" });
 			break;
 		case "stale":
 			store.injectState({

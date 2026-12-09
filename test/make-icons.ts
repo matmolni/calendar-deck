@@ -7,6 +7,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { allDaySvg } from "../src/render/all-day.js";
 import { keySvg } from "../src/render/key.js";
 
 const now = Date.parse("2026-03-02T10:05:00");
@@ -42,3 +43,22 @@ const out = fileURLToPath(
 );
 writeFileSync(out, svg + "\n");
 console.log(`wrote ${out}`);
+
+// The All-Day key: a day with two all-day events, the first shown.
+const allDay = allDaySvg({
+	kind: "day",
+	label: "Today",
+	today: true,
+	date: 2,
+	index: 0,
+	count: 2,
+	before: 0,
+	after: 2,
+	stale: false,
+	event: { id: "icon", title: "All-day event", start: dayStart, end: dayStart + 86_400, availability: 1, calId: "icon", calName: "Calendar" },
+});
+const allDayOut = fileURLToPath(
+	new URL("../../com.matmolni.calendar-deck.sdPlugin/imgs/actions/all-day-key/key.svg", import.meta.url),
+);
+writeFileSync(allDayOut, allDay + "\n");
+console.log(`wrote ${allDayOut}`);

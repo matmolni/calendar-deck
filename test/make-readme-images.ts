@@ -13,6 +13,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CalendarState, MergedEvent, Rsvp } from "../src/calendar/store.js";
+import type { AllDayEvent } from "../src/calendar/store.js";
+import { type AllDayDayView, allDaySvg } from "../src/render/all-day.js";
 import { type KeyEventView, keySvg, type KeyView } from "../src/render/key.js";
 import { buildFeedback, textWidth } from "../src/render/strip.js";
 
@@ -60,7 +62,7 @@ const LABEL = "#9aa1ab";
 const FONT = `font-family="Helvetica Neue, Helvetica, Arial, sans-serif"`;
 
 /** A row of keys on a dark panel, each with a caption under it. */
-function keyRow(cells: { view: KeyView; label: string }[]): string {
+function keyRow(cells: ({ view: KeyView; label: string } | { svg: string; label: string })[]): string {
 	const size = 144;
 	const gap = 36;
 	const pad = 20;
@@ -70,9 +72,11 @@ function keyRow(cells: { view: KeyView; label: string }[]): string {
 	const height = pad * 2 + size + labelH;
 	let body = `<rect width="${width}" height="${height}" rx="18" fill="${BG}"/>`;
 	body += `<defs><clipPath id="k"><rect width="${size}" height="${size}" rx="18"/></clipPath></defs>`;
-	cells.forEach(({ view, label }, i) => {
+	cells.forEach((cell, i) => {
+		const { label } = cell;
 		const x = pad + i * step;
-		body += `<g transform="translate(${x.toFixed(1)} ${pad})"><g clip-path="url(#k)">${inner(keySvg(view))}</g></g>`;
+		const svg = "svg" in cell ? cell.svg : keySvg(cell.view);
+		body += `<g transform="translate(${x.toFixed(1)} ${pad})"><g clip-path="url(#k)">${inner(svg)}</g></g>`;
 		body += `<text x="${(x + size / 2).toFixed(1)}" y="${pad + size + 22}" ${FONT} font-size="13" fill="${LABEL}" text-anchor="middle">${esc(label)}</text>`;
 	});
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
@@ -150,7 +154,7 @@ function dialRow(cells: { state: CalendarState; index?: number; label: string }[
 }
 
 function ready(events: MergedEvent[]): CalendarState {
-	return { kind: "ready", events, todayStart: TODAY, tz: TZ, stale: false, widened: false, lastProbeAt: NOW };
+	return { kind: "ready", events, allDay: [], todayStart: TODAY, tz: TZ, stale: false, widened: false, lastProbeAt: NOW };
 }
 
 function write(name: string, svg: string): void {
@@ -200,6 +204,32 @@ write(
 		{ view: key(event(40, "Design Crit", { rsvp: "accepted" })), label: "accepted" },
 		{ view: key(event(40, "Design Crit", { rsvp: "tentative" })), label: "maybe" },
 		{ view: key(event(40, "Design Crit", { rsvp: "pending" })), label: "not answered" },
+	]),
+);
+
+/** An All-Day key on the day `offset` days from Monday 2 March. */
+function allDayKey(offset: number, label: string, over: Partial<AllDayDayView> = {}): string {
+	return allDaySvg({ kind: "day", label, today: offset === 0, date: 2 + offset, index: 0, count: 0, before: 0, after: 0, stale: false, ...over });
+}
+const allDayEvent = (title: string, calName: string): AllDayEvent => ({
+	id: title,
+	title,
+	start: TODAY,
+	end: TODAY + 86_400,
+	availability: 1,
+	calId: "home",
+	calName,
+});
+const trip = allDayEvent("Berlin Trip", "Travel");
+
+write(
+	"all-day-row",
+	keyRow([
+		{ svg: allDayKey(0, "Today", { event: trip, count: 2, after: 2 }), label: "today: 1 of 2, tap for next" },
+		{ svg: allDayKey(1, "Tomorrow", { event: trip, count: 1, before: 1, after: 1 }), label: "tomorrow" },
+		{ svg: allDayKey(2, "Wednesday", { event: trip, count: 1, before: 2 }), label: "its last day" },
+		{ svg: allDayKey(3, "Thursday"), label: "nothing on" },
+		{ svg: allDayKey(4, "Friday", { event: allDayEvent("Sam's birthday", "Birthdays"), count: 1 }), label: "Friday" },
 	]),
 );
 

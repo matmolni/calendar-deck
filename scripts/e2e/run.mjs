@@ -31,6 +31,7 @@ const PLUGIN_SRC = join(
 const MANIFEST = JSON.parse(readFileSync(join(PLUGIN_SRC, "manifest.json"), "utf8"));
 const KEY_UUID = `${MANIFEST.UUID}.key`;
 const DIAL_UUID = `${MANIFEST.UUID}.dial`;
+const ALL_DAY_UUID = `${MANIFEST.UUID}.allday`;
 
 /** A Stream Deck + as the Elgato app reports it: eight keys and four dials. */
 const STREAM_DECK_PLUS = { id: "E2E00000000000000000000000000PLUS", name: "Stream Deck +", size: { columns: 4, rows: 2 }, type: 7 };
@@ -320,6 +321,66 @@ try {
 		const row = ["k1", "k2", "fresh", "solo"];
 		check("every key in the row takes the change", row.every((c) => host.settings.get(c)?.sound === false && host.settings.get(c)?.dedupe === false), row.map((c) => `${c}:${host.settings.get(c)?.sound}`).join(" "));
 		check("a key on another device keeps its own", host.settings.get("plus-key")?.sound !== false);
+	});
+
+	await phase("all-day keys count off days", async () => {
+		// The middle row of the deck, placed right to left: position decides.
+		for (let column = 4; column >= 0; column--) {
+			host.willAppear({ context: `ad${column}`, action: ALL_DAY_UUID, coordinates: { column, row: 1 }, settings: SET });
+		}
+		fixture("allday");
+		await host.waitFor(() => shows("ad0", ["Christmas", "Market"]), 5000, "all-day events");
+		const day = (n) => {
+			const d = new Date();
+			d.setHours(0, 0, 0, 0);
+			d.setDate(d.getDate() + n);
+			return d;
+		};
+		const weekday = (n) => new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(day(n));
+		/** The day bar: "x" for the day shown, "-" for the event's other days. */
+		const dayBar = (c) => [...text(c).matchAll(/<path d="M[\d.]+ 117[^"]*" fill="([^"]+)"/g)].map((m) => (m[1] === "#f2f4f7" ? "x" : "-")).join("");
+		/** Which event the ring's sides mark: "1/3". */
+		const page = (c) => {
+			const segs = [...text(c).matchAll(/<circle cx="5" cy="[\d.]+" r="[\d.]+" fill="([^"]+)"/g)].map((m) => m[1]);
+			return segs.length ? `${segs.indexOf("#c9ced6") + 1}/${segs.length}` : "";
+		};
+		check("the first key is today, its sides marking which of three events it shows", shows("ad0", ["Today"]) && page("ad0") === "1/3", page("ad0"));
+		check("no key shows a date beside its day", !/text-anchor="end">\d+</.test(["ad0", "ad1", "ad3"].map(text).join("")));
+		check("the second is tomorrow, the last of its one event's three days", shows("ad1", ["Tomorrow"]) && shows("ad1", ["Christmas Market"]) && dayBar("ad1") === "--x" && page("ad1") === "", dayBar("ad1"));
+		check("the ones after are named by weekday", shows("ad2", [weekday(2)]) && shows("ad3", [weekday(3)]) && shows("ad4", [weekday(4)]));
+		check("a day with nothing on shows its date and no title", shows("ad2", [String(day(2).getDate())]) && text("ad2").match(/<text/g)?.length === 2);
+		check("an event over two days shows on both, with a bar of its days", shows("ad3", ["Team Offsite"]) && dayBar("ad3") === "x-" && dayBar("ad4") === "-x", `${dayBar("ad3")} ${dayBar("ad4")}`);
+		check("a declined one shows nowhere", ["ad0", "ad1", "ad2", "ad3", "ad4"].every((c) => !text(c).includes("Office closed")));
+		check("Next Event keys beside them still count down", ["fresh", "k1", "k2", "k3"].some((c) => shows(c, ["Sprint", "Review"])));
+		board("07-all-day", "fixture=allday: a row of All-Day keys");
+
+		const before = host.messagesFromPlugin("openUrl").length;
+		await host.press("ad0", 80);
+		await host.waitFor(() => page("ad0") === "2/3", 3000, "the second event");
+		check("a tap shows the day's next event", page("ad0") === "2/3");
+		await host.press("ad0", 80);
+		await host.waitFor(() => page("ad0") === "3/3", 3000, "the third event");
+		check("the unanswered one is striped", text("ad0").includes("M-135 144L9 0"));
+		board("07a-all-day-tapped", "two taps on today");
+		await host.press("ad0", 80);
+		await host.waitFor(() => page("ad0") === "1/3", 3000, "round to the first");
+		check("and round to the first again", page("ad0") === "1/3");
+		const still = host.imageCounts.get("ad1");
+		await host.press("ad1", 80);
+		await sleep(300);
+		check("a tap on a day with one event does nothing", host.imageCounts.get("ad1") === still, `${still} → ${host.imageCounts.get("ad1")}`);
+		await host.press("ad1", 900);
+		await host.waitFor(() => shows("ad1", ["OPENING"]), 3000, "OPENING");
+		check("a hold opens the calendar app", shows("ad1", ["OPENING"]) && host.messagesFromPlugin("openUrl").length === before);
+
+		host.propertyInspectorDidAppear("ad3");
+		await host.waitFor(
+			() => host.messagesFromPlugin("sendToPropertyInspector").some((m) => m.msg.context === "ad3" && m.msg.payload?.event === "calendars"),
+			3000,
+			"calendars for the all-day inspector",
+		);
+		const sent = host.messagesFromPlugin("sendToPropertyInspector").filter((m) => m.msg.context === "ad3").at(-1)?.msg.payload;
+		check("the inspector learns its place in the row of all-day keys", sent?.rowSize === 5 && sent?.position === 4 && sent?.pageSize === 5, JSON.stringify({ rowSize: sent?.rowSize, position: sent?.position, pageSize: sent?.pageSize }));
 	});
 
 	const pings = [];

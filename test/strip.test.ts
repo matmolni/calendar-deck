@@ -43,6 +43,7 @@ function state(events: MergedEvent[], over: Partial<CalendarState> = {}): Calend
 	return {
 		kind: events.length ? "ready" : "empty",
 		events,
+		allDay: [],
 		todayStart: TODAY_START,
 		tz: TZ,
 		stale: false,

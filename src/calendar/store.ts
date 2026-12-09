@@ -28,6 +28,14 @@ export type RawEvent = {
 };
 
 /**
+ * An all-day event, as the probe reports it in its own list (`allDay`), apart
+ * from the timed events: nothing that counts down ever sees one. `start` is
+ * the local midnight it begins on; `end` is on or before the local midnight
+ * after its last day (EventKit gives 23:59:59 of that day, or the midnight).
+ */
+export type AllDayEvent = Pick<RawEvent, "id" | "title" | "start" | "end" | "availability" | "calId" | "calName" | "rsvp" | "recurring">;
+
+/**
  * The calendar id of the deep-link harness's sample events. They show on every
  * key and dial whatever calendars it has chosen, so the samples can be tried
  * on a real deck; a real EventKit id is a UUID and never this.
@@ -66,6 +74,8 @@ export type StateKind =
 export type CalendarState = {
 	kind: StateKind;
 	events: MergedEvent[];
+	/** All-day events from today on, for as many days as All-Day keys asked for; sorted by start. */
+	allDay: AllDayEvent[];
 	/** Local midnight of the probe's "today", epoch seconds. */
 	todayStart: number;
 	tz: string;
@@ -252,6 +262,7 @@ export class CalendarStore {
 	#state: CalendarState = {
 		kind: "booting",
 		events: [],
+		allDay: [],
 		todayStart: 0,
 		tz: "UTC",
 		stale: false,
@@ -272,6 +283,10 @@ export class CalendarStore {
 	#backoffIndex = -1;
 	/** Offset applied to every clock read; dev-only, driven by the deep-link harness. */
 	#clockOffsetMs = 0;
+	/** Days of all-day events wanted, today included, per viewer; the probe reads the most. */
+	#allDayReach = new Map<string, number>();
+	/** Days of all-day events the last good probe read. */
+	#allDayRead = 0;
 
 	constructor(scriptPath: string, log: Logger) {
 		this.#scriptPath = scriptPath;
@@ -307,6 +322,21 @@ export class CalendarStore {
 	dropSelection(instanceId: string): void {
 		if (!this.#selections.delete(instanceId)) return;
 		if (this.#selections.size > 0) void this.refresh("settings");
+	}
+
+	/**
+	 * How many days of all-day events a viewer shows, today included; 0 when
+	 * it shows none. All-day events are only read while some viewer wants
+	 * them, so a deck without All-Day keys pays nothing for them.
+	 */
+	setAllDayReach(viewer: string, days: number): void {
+		if (days > 0) this.#allDayReach.set(viewer, days);
+		else this.#allDayReach.delete(viewer);
+		if (this.#allDayDays() > this.#allDayRead) void this.refresh("settings");
+	}
+
+	#allDayDays(): number {
+		return Math.max(0, ...this.#allDayReach.values());
 	}
 
 	/** Empty means "every calendar", which is what an unconfigured dial gets. */
@@ -475,7 +505,7 @@ export class CalendarStore {
 			const p = await this.#run("query", TIMEOUT_QUERY);
 			if (p.ok !== true) {
 				if (p.reason === "no-matching-calendars") {
-					this.#set({ kind: "no-calendars", events: [], stale: false });
+					this.#set({ kind: "no-calendars", events: [], allDay: [], stale: false });
 					return;
 				}
 				throw new Error(`probe rejected: ${String(p.reason ?? "unknown")}`);
@@ -488,10 +518,15 @@ export class CalendarStore {
 				(e) => Number.isFinite(e.start) && Number.isFinite(e.end) && typeof e.id === "string",
 			);
 			const events = this.#shape(raw);
+			const allDay = (Array.isArray(p.allDay) ? (p.allDay as AllDayEvent[]) : [])
+				.filter((e) => Number.isFinite(e.start) && Number.isFinite(e.end) && typeof e.id === "string")
+				.sort((a, b) => a.start - b.start || a.title.localeCompare(b.title));
+			this.#allDayRead = Number(p.allDayDays) || 0;
 			this.#backoffIndex = -1;
 			this.#set({
 				kind: events.length === 0 ? "empty" : "ready",
 				events,
+				allDay,
 				todayStart: Number(p.todayStart),
 				tz: typeof p.tz === "string" ? p.tz : "UTC",
 				widened: p.widened === true,
@@ -613,6 +648,8 @@ export class CalendarStore {
 			env.CALX_MAX = "60";
 			const union = this.#union();
 			if (union.length > 0) env.CALX_CALENDARS = union.join(",");
+			const allDayDays = this.#allDayDays();
+			if (allDayDays > 0) env.CALX_ALLDAY_DAYS = String(allDayDays);
 		}
 		let child: ReturnType<typeof execFile> | undefined;
 		const promise = new Promise<Probe>((resolve, reject) => {
