@@ -1,0 +1,15 @@
+CalendarDeck
+Copyright (c) 2026 DerPixler
+Copyright (c) 2026 Máté Molnár
+Licensed under the MIT License (see LICENSE).
+
+This product includes software from the following project:
+
+herdr-opendeck (https://github.com/Resilient-Software/herdr-opendeck)
+Copyright Thomas Rooney and contributors.
+Licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+The end-to-end test harness in scripts/e2e/fake-streamdeck.mjs and
+scripts/e2e/render-board.mjs is adapted from that project's scripts/e2e,
+and modified for this plugin.
