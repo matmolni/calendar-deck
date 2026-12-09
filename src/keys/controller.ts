@@ -23,7 +23,7 @@ import { runTap } from "../tap.js";
 import { assignSlots, groupKey } from "./sequence.js";
 
 /**
- * The controller for Next Event keys (the template's controller pattern):
+ * The controller for Next Event keys:
  * the action only forwards events; this owns every key's settings, its place
  * in a row of keys, its gestures and its image.
  *

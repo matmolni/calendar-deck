@@ -5,9 +5,8 @@ import type { Config } from "../calendar/store.js";
  * device, keys that see the same events (same calendars and filters) form a
  * row, ordered by row then column. The first shows the next or current event,
  * the second the one after it, and so on. Keys with other settings, or on
- * another device, start their own count — the same "dynamic tile" rule Herdr
- * Deck uses for its agent keys. Only visible keys exist, so a key on another
- * page or profile never takes a place.
+ * another device, start their own count. Only visible keys exist, so a key on
+ * another page or profile never takes a place.
  */
 
 export type PlacedKey = {

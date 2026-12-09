@@ -2,17 +2,16 @@
 
 CalendarDeck: Stream Deck keys (Next Event, All-Day Events) and a Stream
 Deck + dial (Next Event Dial) showing the macOS Calendar (EventKit, via `scripts/calendar.js` under osascript). A fork of
-derpixler's dial plugin; the keys follow the conventions of
-~/Projects/StreamDeck/streamdeck-plugin-template (read its docs/GUIDE.md before
-designing keys). README.md is for users: features and install only. Development
-notes belong here.
+derpixler's dial plugin; the key design rules are under *Rules* below.
+README.md is for users: features and install only. Development notes belong
+here.
 
 ## Commands
 
 - `npm test` and `npm run typecheck` after every change.
 - `npm run e2e` before calling a change done: the built bundle against a fake
   Stream Deck host (`scripts/e2e/`). Look at the boards in `e2e-out/`, and at
-  real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o small.png`).
+  real key size (`rsvg-convert -z 0.5 e2e-out/<board>.svg -o e2e-out/small.png`).
 - `npm run icons` and `npm run docs:images` after changing how keys or the
   dial look: the action icon and the README pictures (`docs/images/`) are drawn
   by the real renderers.

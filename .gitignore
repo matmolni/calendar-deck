@@ -9,3 +9,10 @@ node_modules/
 e2e-out/
 .e2e/
 dist/
+
+# Local tools and editors
+.claude/settings.local.json
+.idea/
+.vscode/
+*.log
+.env*

@@ -2,7 +2,7 @@
  * Primitives for drawing keys as SVG. Keys are authored on a 144-unit
  * canvas; the device shows them at 72 px (MK.2, Mini, Neo) or 144 px (XL,
  * +), so on the common devices one unit is half a physical pixel. Keep text
- * at 16 units and up — see docs/GUIDE.md, "Legibility".
+ * at 16 units and up.
  */
 
 /** The canvas every key image is drawn on. */

@@ -329,16 +329,16 @@ test("Calendar is opened on one-off events and on occurrences changed on their o
 	assert.equal(at("CAL:8897C2EE"), "CAL:8897C2EE", "a one-off event");
 	assert.equal(at("CAL:8897C2EE", false), "CAL:8897C2EE");
 	// Calendar would show the series' first occurrence instead of this one.
-	assert.equal(at("CAL:6nj3p0_R20261204T081500@google.com", true), undefined);
-	assert.equal(at("CAL:1i9a3_R20261105T123000@google.com/RID=818512200", true), "CAL:1i9a3_R20261105T123000@google.com/RID=818512200");
+	assert.equal(at("CAL:abc123_R20260105T090000@google.com", true), undefined);
+	assert.equal(at("CAL:def456_R20260105T090000@google.com/RID=789000000", true), "CAL:def456_R20260105T090000@google.com/RID=789000000");
 	assert.equal(at("sample-1", false, "fixture"), undefined, "a sample event has no real id");
 	assert.equal(at("", false), undefined);
 });
 
 test("Calendar's event link keeps the id's separators and escapes what would end the path", () => {
 	assert.equal(
-		calendarEventUrl("CAL:1i9a3_R20261105T123000@google.com/RID=818512200"),
-		"ical://ekevent/CAL:1i9a3_R20261105T123000@google.com/RID=818512200?method=show&options=more",
+		calendarEventUrl("CAL:def456_R20260105T090000@google.com/RID=789000000"),
+		"ical://ekevent/CAL:def456_R20260105T090000@google.com/RID=789000000?method=show&options=more",
 	);
 	assert.equal(calendarEventUrl("a b?c#d"), "ical://ekevent/a%20b%3Fc%23d?method=show&options=more");
 });

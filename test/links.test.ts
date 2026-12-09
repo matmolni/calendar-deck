@@ -82,10 +82,10 @@ test("Google Meet needs its real code shape", () => {
 });
 
 test("a Discord channel link has an app link beside its web one", () => {
-	const voice = "https://discord.com/channels/689451450203635729/994564130528841728";
+	const voice = "https://discord.com/channels/111111111111111111/222222222222222222";
 	const link = pickMeetingLink({ urls: ["https://wiki.example.com/agenda", voice], location: "" }, cfg());
 	assert.equal(link?.url, voice, "the web link stays the link, for the browser");
-	assert.equal(link?.appUrl, "discord://-/channels/689451450203635729/994564130528841728");
+	assert.equal(link?.appUrl, "discord://-/channels/111111111111111111/222222222222222222");
 	assert.equal(link?.kind, "join");
 
 	for (const [url, path] of [

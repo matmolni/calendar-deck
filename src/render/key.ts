@@ -25,7 +25,7 @@ import {
  * The band edges and the urgency curve are the dial strip's, so a key and a
  * dial change together. Text is 16 units and up, every colour-coded state
  * carries a word or a figure, and state colours are saturated: pastels wash
- * out on the MK.2 LCD (docs: the template's GUIDE, "Make keys legible").
+ * out on the MK.2 LCD.
  */
 
 /** Neutrals, and one saturated colour per urgency band. */

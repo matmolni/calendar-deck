@@ -15,9 +15,7 @@
 <iframe id="picker"></iframe>
 <pre id="results"></pre>
 <script>
-	const people = ["Anna Kovács", "Bence Tóth", "Csilla Nagy", "Dávid Szabó", "Eszter Horváth", "Ferenc Varga",
-		"Gábor Kiss", "Hanna Molnár", "István Farkas", "Judit Balogh", "Kristóf Papp", "Lilla Takács",
-		"Márton Juhász", "Nóra Lakatos", "Olivér Mészáros", "Petra Oláh", "Richárd Simon", "Sára Fekete"];
+	const people = Array.from({ length: 18 }, (_, i) => `Person ${String(i + 1).padStart(2, "0")}`);
 	const calendars = [
 		{ id: "w-cal", name: "Calendar", source: "Exchange", writable: true },
 		{ id: "w-bday", name: "Birthdays", source: "Exchange", writable: false },
@@ -27,7 +25,7 @@
 		...people.slice(0, 12).map((p, i) => ({ id: `g-${i}`, name: p, source: "Google", writable: false })),
 		{ id: "i-home", name: "Home", source: "iCloud", writable: true },
 		{ id: "i-family", name: "Family", source: "iCloud", writable: true },
-		{ id: "h-hu", name: "Hungarian holidays", source: "Other", writable: false },
+		{ id: "h-hu", name: "Public holidays", source: "Other", writable: false },
 	];
 	const calls = [];
 	const listeners = new Set();
@@ -65,9 +63,9 @@
 			check("the row option shows for a key in a row of 3", !d.getElementById("rowOption").hidden && /other 2 keys/.test(d.getElementById("rowText").textContent));
 
 			const search = d.getElementById("search");
-			search.value = "eszter";
+			search.value = "person 05";
 			search.dispatchEvent(new w.Event("input"));
-			check("search narrows the list across accounts", visibleCals().length === 2 && visibleCals().every((t) => /Eszter/.test(t)), visibleCals().join(" | "));
+			check("search narrows the list across accounts", visibleCals().length === 2 && visibleCals().every((t) => /Person 05/.test(t)), visibleCals().join(" | "));
 			check("search highlights the match", d.querySelectorAll("mark").length >= 2);
 
 			const box = d.querySelector(".source.open .cal input");
