@@ -37,8 +37,8 @@
 		"ws": "^8.23.1"
 	},
 	"dependencies": {
-		"@elgato/streamdeck": "^3.0.2",
-		"@elgato/utils": "^0.6.1"
+		"@elgato/streamdeck": "^3.0.7",
+		"@elgato/utils": "^0.7.1"
 	},
 	"author": "Máté Molnár (https://github.com/matmolni), based on work by René Reimann (https://github.com/derpixler)",
 	"homepage": "https://github.com/matmolni/calendar-deck#readme",
