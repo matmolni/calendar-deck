@@ -12,7 +12,7 @@ daylight saving time and recurring events come out right.
 
 ## Install
 
-You need macOS 12 or later and Stream Deck 7.1 or later.
+You need macOS 14 (Sonoma) or later and Stream Deck 7.1 or later.
 
 1. Download
    [CalendarDeck.streamDeckPlugin](https://github.com/matmolni/calendar-deck/releases/latest/download/CalendarDeck.streamDeckPlugin)
