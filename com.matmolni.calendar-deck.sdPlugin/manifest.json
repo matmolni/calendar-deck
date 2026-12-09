@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "CalendarDeck",
-	"Version": "0.4.0.0",
+	"Version": "1.0.0.0",
 	"Author": "Máté Molnár, René Reimann",
 	"Description": "Your macOS Calendar on Stream Deck: the next events with a live countdown on keys and Stream Deck + dials, and all-day events such as holidays, birthdays and trips on keys of their own. Place several keys side by side and they show the following events, or the following days, in order. Hold a key or press the dial to join an online meeting; tap to open the event in your calendar. Reads the macOS Calendar directly, so no calendar feed URLs are needed.",
 	"Category": "CalendarDeck",
