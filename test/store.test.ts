@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CONFIG, isUnsure, SAMPLE_CALENDAR, shapeEvents, type Config, type RawEvent } from "../src/calendar/store.js";
+import { DEFAULT_CONFIG, isUnsure, SAMPLE_CALENDAR, shapeEvents, titleKey, type Config, type RawEvent } from "../src/calendar/store.js";
 
 const NOW = Date.UTC(2026, 9, 16, 9, 0, 0);
 const nowSec = Math.round(NOW / 1000);
@@ -161,4 +161,21 @@ test("duplicates only collapse within the calendars a dial actually selected", (
 test("the harness's sample events show whatever calendars a key has chosen", () => {
 	const out = shapeEvents([raw(600, { calId: SAMPLE_CALENDAR }), raw(700, { calId: "other" })], cfg({ calendarIds: ["mine"] }), NOW);
 	assert.deepEqual(out.map((e) => e.calId), [SAMPLE_CALENDAR]);
+});
+
+test("titles in any script stay apart when merging duplicates", () => {
+	const out = shapeEvents(
+		[
+			raw(600, { title: "Планёрка", calName: "A" }),
+			raw(600, { title: "Ретро", calName: "B" }),
+			raw(600, { title: "定例会議", calName: "C" }),
+			raw(600, { title: "1on1", calName: "D" }),
+		],
+		cfg(),
+		NOW,
+	);
+	assert.equal(out.length, 4);
+	assert.ok(out.every((e) => e.mergedCount === 1));
+	assert.equal(titleKey("Sprint Review"), titleKey("SprintReview"));
+	assert.equal(titleKey("ＡＢＣ"), titleKey("abc"), "full-width letters fold");
 });

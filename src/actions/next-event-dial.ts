@@ -19,6 +19,7 @@ import {
 	type Config,
 	DEFAULT_CONFIG,
 	defaultCalendarIds,
+	occurrenceKey,
 	readConfig,
 	shapeEvents,
 } from "../calendar/store.js";
@@ -45,7 +46,7 @@ type Inst = {
 	action: DialAction<Settings>;
 	cfg: Config;
 	/** The source of truth while browsing — an index would swap events underfoot. */
-	pinnedEventId: string | null;
+	pinnedKey: string | null;
 	index: number;
 	returnTimer?: NodeJS.Timeout;
 	trailingTimer?: NodeJS.Timeout;
@@ -132,7 +133,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const inst: Inst = {
 			action: ev.action,
 			cfg: readConfig(ev.payload.settings),
-			pinnedEventId: null,
+			pinnedKey: null,
 			index: 0,
 			lastSent: null,
 			lastSentAt: 0,
@@ -182,7 +183,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		// fast spin is exactly what a dial is for. The render is what gets throttled.
 		const next = clamp(this.#resolveIndex(inst) + ev.payload.ticks, 0, events.length - 1);
 		inst.index = next;
-		inst.pinnedEventId = events[next]!.id;
+		inst.pinnedKey = occurrenceKey(events[next]!);
 		streamDeck.logger.trace(`rotate → index ${next} "${events[next]!.title}"`);
 		this.#resetReturnTimer(inst);
 		this.#renderOne(inst);
@@ -352,7 +353,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const inst: Inst = {
 			action: dial,
 			cfg: { ...DEFAULT_CONFIG },
-			pinnedEventId: null,
+			pinnedKey: null,
 			index: 0,
 			lastSent: null,
 			lastSentAt: 0,
@@ -377,8 +378,8 @@ export class NextEventDial extends SingletonAction<Settings> {
 
 	#resolveIndex(inst: Inst): number {
 		const events = this.#viewFor(inst).events;
-		if (!inst.pinnedEventId) return 0;
-		const i = events.findIndex((e) => e.id === inst.pinnedEventId);
+		if (!inst.pinnedKey) return 0;
+		const i = events.findIndex((e) => occurrenceKey(e) === inst.pinnedKey);
 		return i >= 0 ? i : clamp(inst.index, 0, Math.max(0, events.length - 1));
 	}
 
@@ -392,7 +393,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		const seconds = inst.cfg.autoReturnSec;
 		if (seconds <= 0) return;
 		inst.returnTimer = setTimeout(() => {
-			inst.pinnedEventId = null;
+			inst.pinnedKey = null;
 			inst.index = 0;
 			this.#renderOne(inst);
 		}, seconds * 1000);
@@ -475,7 +476,8 @@ export class NextEventDial extends SingletonAction<Settings> {
 
 		const state = this.#viewFor(inst);
 		const index = this.#resolveIndex(inst);
-		const shownId = state.events[index]?.id ?? null;
+		const shown = state.events[index];
+		const shownId = shown ? occurrenceKey(shown) : null;
 		if (shownId !== inst.marqueeFor) {
 			inst.marqueeFor = shownId;
 			inst.marqueeAnchor = now;

@@ -1,4 +1,4 @@
-import { type AllDayEvent, type Config, isUnsure, SAMPLE_CALENDAR } from "./store.js";
+import { type AllDayEvent, type Config, isUnsure, SAMPLE_CALENDAR, titleKey } from "./store.js";
 
 /**
  * Days for the All-Day keys: which local day a key stands for, what it is
@@ -50,7 +50,7 @@ export function shapeAllDay(raw: readonly AllDayEvent[], cfg: Pick<Config, "cale
 	if (!cfg.dedupe) return [...kept];
 	const byKey = new Map<string, AllDayEvent>();
 	for (const e of kept) {
-		const key = `${e.start}|${e.title.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+		const key = `${e.start}|${titleKey(e.title)}`;
 		const hit = byKey.get(key);
 		// An answered copy outranks an unsure one, as for timed events.
 		if (!hit) byKey.set(key, { ...e });

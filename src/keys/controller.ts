@@ -8,6 +8,7 @@ import {
 	type Config,
 	defaultCalendarIds,
 	type MergedEvent,
+	occurrenceKey,
 	readConfig,
 	type RefreshReason,
 	shapeEvents,
@@ -275,7 +276,7 @@ export class KeyController {
 				/* the cached event below */
 			}
 		}
-		const target = this.#visibleEvents(inst).find((e) => e.id === shown.id) ?? this.#eventFor(id);
+		const target = this.#visibleEvents(inst).find((e) => occurrenceKey(e) === occurrenceKey(shown)) ?? this.#eventFor(id);
 		if (!target) {
 			this.#flash(id, { text: "CANCELLED", ok: false });
 			return null;

@@ -1,4 +1,4 @@
-import type { MergedEvent } from "./calendar/store.js";
+import { occurrenceKey, type MergedEvent } from "./calendar/store.js";
 
 /**
  * Only announce an event whose start was actually witnessed. Without this,
@@ -32,8 +32,9 @@ export class Announcer {
 		const since = now - startMs;
 		if (since < 0 || since > ANNOUNCE_WINDOW_MS) return false;
 		if (startMs < this.#startedAt) return false;
-		if (this.#announced.has(ev.id)) return false;
-		this.#announced.add(ev.id);
+		const key = occurrenceKey(ev);
+		if (this.#announced.has(key)) return false;
+		this.#announced.add(key);
 		if (this.#announced.size > 64) {
 			this.#announced = new Set([...this.#announced].slice(-32));
 		}

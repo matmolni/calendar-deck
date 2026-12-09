@@ -77,6 +77,11 @@ test("shaping keeps Free events, drops declined ones, other calendars and duplic
 	assert.equal(shapeAllDay(raw, { calendarIds: ["home", "work"], dedupe: false }).length, 2);
 });
 
+test("two all-day events in another script on one day are not merged", () => {
+	const raw = [allDay("a", 0, 0, "Новый год"), allDay("b", 0, 0, "День рождения Анны", { calId: "work" })];
+	assert.equal(shapeAllDay(raw, { calendarIds: ["home", "work"], dedupe: true }).length, 2);
+});
+
 test("the faces keep to what Stream Deck's renderer draws", () => {
 	const event = allDay("a", 0, 0, "Holiday", { rsvp: "pending" });
 	for (const svg of [

@@ -47,6 +47,25 @@ export function isUnsure(ev: Pick<RawEvent, "rsvp">): boolean {
 	return ev.rsvp === "tentative" || ev.rsvp === "pending";
 }
 
+/**
+ * One occurrence of an event. EventKit gives every occurrence of a repeating
+ * series the same `eventIdentifier` (only one changed on its own gets a
+ * `/RID=` suffix), so the id alone cannot tell Monday's stand-up from
+ * Tuesday's: anything that remembers "this event" keys on this instead.
+ */
+export function occurrenceKey(e: Pick<RawEvent, "id" | "start">): string {
+	return `${e.id}|${e.start}`;
+}
+
+/**
+ * The part of a title that decides whether two events are the same one:
+ * letters and digits of any script, case and width folded. "Sprint Review"
+ * and "SprintReview" match; "Планёрка" and "Ретро" stay apart.
+ */
+export function titleKey(title: string): string {
+	return title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
 /** An event after duplicate collapsing; `mergedCount` is 1 when nothing merged. */
 export type MergedEvent = RawEvent & { mergedCount: number };
 
@@ -217,7 +236,7 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 
 	const byKey = new Map<string, MergedEvent>();
 	for (const e of kept) {
-		const key = `${e.start}|${e.title.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+		const key = `${e.start}|${titleKey(e.title)}`;
 		const hit = byKey.get(key);
 		if (hit) {
 			hit.mergedCount += 1;
