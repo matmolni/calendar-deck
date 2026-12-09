@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_CONFIG, isUnsure, SAMPLE_CALENDAR, shapeEvents, titleKey, type Config, type RawEvent } from "../src/calendar/store.js";
+import {
+	DEFAULT_CONFIG,
+	initialSelection,
+	isUnsure,
+	needsSelection,
+	readConfig,
+	SAMPLE_CALENDAR,
+	shapeEvents,
+	titleKey,
+	viewKind,
+	type Config,
+	type RawEvent,
+} from "../src/calendar/store.js";
 
 const NOW = Date.UTC(2026, 9, 16, 9, 0, 0);
 const nowSec = Math.round(NOW / 1000);
@@ -23,7 +35,7 @@ function raw(startOffsetSec: number, over: Partial<RawEvent> = {}): RawEvent {
 	};
 }
 
-const cfg = (over: Partial<Config> = {}): Config => ({ ...DEFAULT_CONFIG, ...over });
+const cfg = (over: Partial<Config> = {}): Config => ({ ...DEFAULT_CONFIG, calendarIds: ["c1"], ...over });
 
 test("events come back in chronological order", () => {
 	const out = shapeEvents([raw(7_200, { title: "Later" }), raw(600, { title: "Sooner" })], cfg(), NOW);
@@ -145,8 +157,34 @@ test("each dial sees only its own calendars, not the shared union", () => {
 	const both = shapeEvents(union, cfg({ calendarIds: ["work", "colleague"] }), NOW);
 	assert.equal(both.length, 2);
 
-	const unconfigured = shapeEvents(union, cfg({ calendarIds: [] }), NOW);
-	assert.equal(unconfigured.length, 3, "an empty selection still means every calendar");
+	const none = shapeEvents(union, cfg({ calendarIds: [] }), NOW);
+	assert.equal(none.length, 0, "nothing ticked shows nothing");
+});
+
+test("a key with nothing ticked says so; one saved before 1.0 with nothing ticked gets every calendar", () => {
+	const calendars = [
+		{ id: "work", name: "Work", source: "iCloud", writable: true },
+		{ id: "birthdays", name: "Birthdays", source: "Other", writable: false },
+		{ id: "anna", name: "Anna (Anna)", source: "Exchange", writable: true },
+	];
+	assert.equal(viewKind("ready", { configured: true, calendarIds: [] }), "no-calendars");
+	assert.equal(viewKind("needs-consent", { configured: true, calendarIds: [] }), "needs-consent", "access comes first");
+	assert.equal(viewKind("ready", { configured: true, calendarIds: ["work"] }), "ready");
+
+	const fresh = readConfig(undefined);
+	assert.ok(needsSelection(fresh));
+	assert.deepEqual(initialSelection(fresh, calendars), ["work"], "own calendars, not colleagues'");
+	assert.deepEqual(initialSelection(fresh, calendars, { readOnly: true }), ["work", "birthdays"], "All-Day keys get Birthdays");
+	assert.equal(initialSelection(fresh, []), undefined, "nothing to pick from without access");
+
+	const old = readConfig({ configured: true, calendarIds: [] });
+	assert.equal(old.selectionVersion, 1);
+	assert.ok(needsSelection(old));
+	assert.deepEqual(initialSelection(old, calendars), ["work", "birthdays", "anna"]);
+
+	const cleared = readConfig({ configured: true, calendarIds: [], selectionVersion: 2 });
+	assert.ok(!needsSelection(cleared), "cleared on purpose stays cleared");
+	assert.ok(!needsSelection(readConfig({ configured: true, calendarIds: ["work"] })));
 });
 
 test("duplicates only collapse within the calendars a dial actually selected", () => {

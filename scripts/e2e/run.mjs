@@ -110,10 +110,10 @@ const shows = (context, words) =>
 const fixture = (name) => host.send({ event: "didReceiveDeepLink", payload: { url: `/fixture=${name}` } });
 const openUrls = () => host.messagesFromPlugin("openUrl");
 
-/** Settings of an already configured key: every calendar, the default filters. */
-const SET = { configured: true, calendarIds: [] };
+/** Settings of an already configured key: one calendar (fixtures show on any), the default filters. */
+const SET = { configured: true, selectionVersion: 2, calendarIds: ["work"] };
 /** Same events, different filter: a row of its own. */
-const OTHER = { configured: true, calendarIds: [], hideFree: false };
+const OTHER = { ...SET, hideFree: false };
 
 // The row k1–k3 is placed out of order on purpose; position decides, not placement.
 const KEYS = [
@@ -292,7 +292,7 @@ try {
 		await host.waitFor(() => host.settings.get("k3")?.calendarIds?.length === 2, 3000, "row settings saved");
 		const ids = (c) => JSON.stringify(host.settings.get(c)?.calendarIds);
 		check("every key in the row gets the calendars", ["k1", "k2", "k3"].every((c) => ids(c) === '["work","team"]'), ["k1", "k2", "k3"].map(ids).join(" "));
-		check("a key in another row keeps its own", ids("solo") === "[]", ids("solo"));
+		check("a key in another row keeps its own", ids("solo") === '["work"]', ids("solo"));
 		check("the inspector learns how many keys the page has", sent?.pageSize === 4 && sent?.position === 1, JSON.stringify(sent));
 	});
 
@@ -310,7 +310,7 @@ try {
 			"placement after the sync",
 		);
 		const placement = host.messagesFromPlugin("sendToPropertyInspector").filter((m) => m.msg.payload?.event === "placement").at(-1)?.msg.payload;
-		check("copying to the page gives every key on it these settings", ["k1", "k2", "k3", "fresh"].every((c) => ids(c) === "[]" && host.settings.get(c)?.hideFree === false), ["k1", "k2", "k3", "fresh"].map(ids).join(" "));
+		check("copying to the page gives every key on it these settings", ["k1", "k2", "k3", "fresh"].every((c) => ids(c) === '["work"]' && host.settings.get(c)?.hideFree === false), ["k1", "k2", "k3", "fresh"].map(ids).join(" "));
 		check("so the whole page is one row", placement?.rowSize === 5 && placement?.pageSize === 5, JSON.stringify(placement));
 		check("a key on another device is left alone", host.settings.get("plus-key")?.hideFree !== false);
 	});

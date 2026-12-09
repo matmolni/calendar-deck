@@ -87,6 +87,11 @@
 			d.getElementById("selectedOnly").click();
 			check("Selected only shows just the chosen calendars", visibleCals().length === calls.at(-1).ids.length, visibleCals().length);
 			d.getElementById("selectedOnly").click();
+
+			d.getElementById("selectAll").click();
+			check("Select all ticks every calendar", calls.at(-1)?.ids.length === calendars.length, JSON.stringify(calls.at(-1)?.ids.length));
+			d.getElementById("clearAll").click();
+			check("Clear all leaves nothing ticked, and says the key shows nothing", calls.at(-1)?.ids.length === 0 && /none selected/.test(d.getElementById("count").textContent), d.getElementById("count").textContent);
 		} catch (err) {
 			check("harness ran", false, err?.stack ?? err);
 		}

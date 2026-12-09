@@ -102,10 +102,6 @@ streamDeck.system.onDidReceiveDeepLink((ev) => {
 		});
 		return;
 	}
-	if (key === "migrate") {
-		void calendarDeck.adoptLegacySettings().then((msg) => streamDeck.logger.info(msg));
-		return;
-	}
 	if (key === "fixture" && value) applyFixture(value);
 	if (key === "scroll" && value) {
 		// scroll=<stepMs> or scroll=<stepMs>,<holdMs>; tune on the hardware

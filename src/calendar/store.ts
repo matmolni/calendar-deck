@@ -108,7 +108,13 @@ export type CalendarState = {
 export type Config = {
 	/** False until the first run has picked a default selection. */
 	configured: boolean;
+	/** The calendars shown; none ticked shows nothing. */
 	calendarIds: string[];
+	/**
+	 * 2 from 1.0 on. Before, an empty `calendarIds` meant every calendar;
+	 * `initialSelection()` turns such a selection into the full list once.
+	 */
+	selectionVersion: number;
 	dedupe: boolean;
 	hideFree: boolean;
 	roomBaseUrl: string;
@@ -137,6 +143,7 @@ export type TapAction = (typeof TAP_ACTIONS)[number];
 export const DEFAULT_CONFIG: Config = {
 	configured: false,
 	calendarIds: [],
+	selectionVersion: 2,
 	dedupe: true,
 	hideFree: true,
 	roomBaseUrl: "",
@@ -156,6 +163,8 @@ export function readConfig(raw: Partial<Config> | undefined): Config {
 	return {
 		configured: raw?.configured === true,
 		calendarIds: Array.isArray(raw?.calendarIds) ? raw.calendarIds : DEFAULT_CONFIG.calendarIds,
+		selectionVersion:
+			typeof raw?.selectionVersion === "number" ? raw.selectionVersion : raw?.configured === true ? 1 : 2,
 		dedupe: typeof raw?.dedupe === "boolean" ? raw.dedupe : DEFAULT_CONFIG.dedupe,
 		hideFree: typeof raw?.hideFree === "boolean" ? raw.hideFree : DEFAULT_CONFIG.hideFree,
 		roomBaseUrl: typeof raw?.roomBaseUrl === "string" ? raw.roomBaseUrl : DEFAULT_CONFIG.roomBaseUrl,
@@ -222,11 +231,10 @@ const BACKOFF = [5_000, 10_000, 30_000, 60_000];
  * narrow the result to its own calendars or it would see the other dials'.
  */
 export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEvent[] {
-	let kept = raw.filter((e) => e.rsvp !== "declined" && e.end * 1000 > now);
-	if (cfg.calendarIds.length > 0) {
-		const wanted = new Set(cfg.calendarIds);
-		kept = kept.filter((e) => wanted.has(e.calId) || e.calId === SAMPLE_CALENDAR);
-	}
+	const wanted = new Set(cfg.calendarIds);
+	let kept = raw.filter(
+		(e) => e.rsvp !== "declined" && e.end * 1000 > now && (wanted.has(e.calId) || e.calId === SAMPLE_CALENDAR),
+	);
 	if (cfg.hideFree) kept = kept.filter((e) => e.availability !== 1);
 	if (!cfg.showRunning) kept = kept.filter((e) => e.start * 1000 > now);
 
@@ -248,14 +256,53 @@ export function shapeEvents(raw: RawEvent[], cfg: Config, now: number): MergedEv
 }
 
 /**
- * The calendars a freshly placed dial or key starts with: an empty selection
- * means "all calendars", which on a machine with delegated colleague calendars
- * surfaces other people's events. Own = writable and not a delegated
- * "Name (Name)" share; falls back to everything when nothing qualifies.
+ * The calendars a freshly placed dial or key starts with: the person's own,
+ * not every calendar, which on a machine with delegated colleague calendars
+ * surfaces other people's events. Own = not a delegated "Name (Name)" share,
+ * and, unless `readOnly`, one you can write to. All-Day keys pass `readOnly`:
+ * Birthdays and subscribed holiday calendars are read-only, and they are
+ * what those keys are for. Falls back to everything when nothing qualifies.
  */
-export function defaultCalendarIds(calendars: CalendarInfo[]): string[] {
-	const own = calendars.filter((c) => c.writable && !/\(/.test(c.name));
+export function defaultCalendarIds(calendars: CalendarInfo[], { readOnly = false } = {}): string[] {
+	const own = calendars.filter((c) => (readOnly || c.writable) && !/\(/.test(c.name));
 	return (own.length > 0 ? own : calendars).map((c) => c.id);
+}
+
+/** Whether a dial or key still needs `initialSelection()`: a fresh one, or one saved before 1.0 with nothing ticked. */
+export function needsSelection(cfg: Pick<Config, "configured" | "calendarIds" | "selectionVersion">): boolean {
+	return !cfg.configured || (cfg.selectionVersion < 2 && cfg.calendarIds.length === 0);
+}
+
+/**
+ * The calendars to save for a dial or key that `needsSelection()`, or
+ * undefined when the calendar list is not available yet (no access). A
+ * pre-1.0 empty selection showed every calendar, so it becomes every calendar.
+ */
+export function initialSelection(
+	cfg: Pick<Config, "configured" | "calendarIds" | "selectionVersion">,
+	calendars: CalendarInfo[],
+	opts: { readOnly?: boolean } = {},
+): string[] | undefined {
+	if (calendars.length === 0) return undefined;
+	if (!cfg.configured) return defaultCalendarIds(calendars, opts);
+	return calendars.map((c) => c.id);
+}
+
+/**
+ * What a dial or key shows, given the store's state: a configured one with no
+ * calendars ticked says so instead of showing an empty calendar. Access and
+ * start-up states come first; nothing can be chosen without access.
+ */
+export function viewKind(kind: StateKind, cfg: Pick<Config, "configured" | "calendarIds">): StateKind {
+	switch (kind) {
+		case "booting":
+		case "needs-consent":
+		case "requesting":
+		case "denied":
+		case "misconfigured":
+			return kind;
+	}
+	return cfg.configured && cfg.calendarIds.length === 0 ? "no-calendars" : kind;
 }
 
 /**
@@ -358,13 +405,10 @@ export class CalendarStore {
 		return Math.max(0, ...this.#allDayReach.values());
 	}
 
-	/** Empty means "every calendar", which is what an unconfigured dial gets. */
+	/** Every calendar some dial or key shows. Empty when none has any ticked: then nothing is read. */
 	#union(): string[] {
 		const all = new Set<string>();
-		for (const ids of this.#selections.values()) {
-			if (ids.length === 0) return [];
-			for (const id of ids) all.add(id);
-		}
+		for (const ids of this.#selections.values()) for (const id of ids) all.add(id);
 		return [...all];
 	}
 
@@ -521,6 +565,11 @@ export class CalendarStore {
 				return;
 			}
 
+			if (this.#union().length === 0) {
+				this.#set({ kind: "no-calendars", events: [], allDay: [], stale: false });
+				return;
+			}
+
 			const p = await this.#run("query", TIMEOUT_QUERY);
 			if (p.ok !== true) {
 				if (p.reason === "no-matching-calendars") {
@@ -665,8 +714,7 @@ export class CalendarStore {
 		if (mode === "query") {
 			env.CALX_DAYS = "7";
 			env.CALX_MAX = "60";
-			const union = this.#union();
-			if (union.length > 0) env.CALX_CALENDARS = union.join(",");
+			env.CALX_CALENDARS = this.#union().join(",");
 			const allDayDays = this.#allDayDays();
 			if (allDayDays > 0) env.CALX_ALLDAY_DAYS = String(allDayDays);
 		}

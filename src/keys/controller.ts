@@ -6,12 +6,14 @@ import {
 	type CalendarInfo,
 	type CalendarState,
 	type Config,
-	defaultCalendarIds,
+	initialSelection,
 	type MergedEvent,
+	needsSelection,
 	occurrenceKey,
 	readConfig,
 	type RefreshReason,
 	shapeEvents,
+	viewKind,
 } from "../calendar/store.js";
 import { type MeetingLink, openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
 import { type KeyFlash, type KeyView, keyTile } from "../render/key.js";
@@ -309,13 +311,14 @@ export class KeyController {
 	/**
 	 * First placement: pick the person's own calendars rather than "all",
 	 * which on a machine with delegated calendars shows colleagues' events.
+	 * Also carries a pre-1.0 "nothing ticked" (every calendar) over.
 	 */
 	async ensureDefaultSelection(id: string): Promise<void> {
 		const inst = this.#instances.get(id);
-		if (!inst || inst.cfg.configured) return;
-		const calendars = await this.#opts.store.listCalendars();
-		if (calendars.length === 0 || !this.#instances.has(id)) return;
-		inst.cfg = { ...inst.cfg, configured: true, calendarIds: defaultCalendarIds(calendars) };
+		if (!inst || !needsSelection(inst.cfg)) return;
+		const ids = initialSelection(inst.cfg, await this.#opts.store.listCalendars());
+		if (!ids || !this.#instances.has(id)) return;
+		inst.cfg = { ...inst.cfg, configured: true, selectionVersion: 2, calendarIds: ids };
 		await inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings failed: ${err}`));
 		this.#opts.store.setSelection(id, inst.cfg.calendarIds);
 		this.render();
@@ -399,7 +402,7 @@ export class KeyController {
 		const ids = calendarIds.filter((c) => typeof c === "string");
 		for (const key of this.#rowOf(id)) {
 			const inst = this.#instances.get(key)!;
-			inst.cfg = { ...inst.cfg, configured: true, calendarIds: [...ids] };
+			inst.cfg = { ...inst.cfg, configured: true, selectionVersion: 2, calendarIds: [...ids] };
 			inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings for ${key} failed: ${err}`));
 			this.#opts.store.setSelection(key, inst.cfg.calendarIds);
 		}
@@ -457,14 +460,15 @@ export class KeyController {
 		const first = slot === 0;
 
 		// Without calendar data, the first key explains why; the rest stay quiet.
-		switch (state.kind) {
+		const kind = viewKind(state.kind, inst.cfg);
+		switch (kind) {
 			case "booting":
 			case "needs-consent":
 			case "requesting":
 			case "denied":
 			case "no-calendars":
 			case "misconfigured":
-				return first ? { kind: state.kind } : { kind: "no-more" };
+				return first ? { kind } : { kind: "no-more" };
 			case "error":
 				if (state.events.length === 0) return first ? { kind: "error" } : { kind: "no-more" };
 				break;

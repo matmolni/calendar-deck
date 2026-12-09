@@ -105,6 +105,10 @@
 				<input type="search" id="search" placeholder="Search calendars and accounts" autofocus />
 				<label><input type="checkbox" id="selectedOnly" /> Selected only</label>
 			</div>
+			<div class="tools">
+				<button id="selectAll">Select all</button>
+				<button id="clearAll">Clear all</button>
+			</div>
 		</header>
 
 		<div class="notice" id="gone" hidden>
@@ -183,7 +187,9 @@
 			function renderCount() {
 				const total = state.calendars.length;
 				const chosen = state.calendars.filter((c) => state.calendarIds.includes(c.id)).length;
-				$("count").textContent = total === 0 ? "" : chosen === 0 ? `all ${total} (none ticked)` : `${chosen} of ${total} selected`;
+				$("count").textContent = total === 0 ? "" : chosen === 0 ? "none selected" : `${chosen} of ${total} selected`;
+				$("selectAll").disabled = total === 0 || chosen === total;
+				$("clearAll").disabled = chosen === 0;
 				for (const block of document.querySelectorAll(".source")) {
 					const ids = JSON.parse(block.dataset.ids);
 					const on = ids.filter((id) => state.calendarIds.includes(id)).length;
@@ -228,7 +234,9 @@
 					return;
 				}
 				if (state.calendars.length === 0) {
-					list.innerHTML = '<p class="empty">No calendars available.</p>';
+					list.innerHTML = needsConsent || denied
+						? '<p class="empty">Allow calendar access to choose calendars.</p>'
+						: '<p class="empty">No calendars available.</p>';
 					renderCount();
 					return;
 				}
@@ -329,7 +337,7 @@
 						if (!cal.writable) {
 							const ro = document.createElement("span");
 							ro.className = "ro";
-							ro.textContent = "shared";
+							ro.textContent = "read-only";
 							row.append(ro);
 						}
 						body.append(row);
@@ -340,13 +348,23 @@
 				if (shown === 0) {
 					const p = document.createElement("p");
 					p.className = "empty";
-					p.textContent = term ? `No calendar matches “${$("search").value.trim()}”.` : "No calendars selected yet.";
+					p.textContent = term
+					? `No calendar matches “${$("search").value.trim()}”.`
+					: `No calendars selected, so this ${isKey ? "key" : "dial"} shows nothing.`;
 					list.append(p);
 				}
 				list.scrollTop = scroll;
 				renderCount();
 			}
 
+			$("selectAll").onclick = () => {
+				save(state.calendars.map((c) => c.id));
+				render();
+			};
+			$("clearAll").onclick = () => {
+				save([]);
+				render();
+			};
 			$("search").oninput = () => render();
 			$("selectedOnly").onchange = () => render();
 			$("done").onclick = () => window.close();

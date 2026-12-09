@@ -127,8 +127,9 @@ they open to install (the README links
   from today. `AllDayKey` is `NextEventKey` under another UUID: the same
   adapter and inspector, which hides what does not apply (`.events-only`).
   A key's place in its day's events resets when the day changes.
-- Settings were global upstream; the `migrate` deep link copies them onto every
-  visible dial (overwrites).
+- Before 1.0 an empty `calendarIds` meant every calendar; now it means none.
+  `selectionVersion` (2 from 1.0) tells them apart, and `initialSelection()`
+  turns an old empty selection into the full list the first time it appears.
 
 ## Dial layout gotchas
 

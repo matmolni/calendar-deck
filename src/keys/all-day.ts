@@ -1,7 +1,7 @@
 import type { JsonObject } from "@elgato/utils";
 
 import { dayLabel, dayStartMs, eventsOnDay, shapeAllDay, spanAround } from "../calendar/days.js";
-import { type AllDayEvent, type Config, defaultCalendarIds, readConfig } from "../calendar/store.js";
+import { type AllDayEvent, type Config, initialSelection, needsSelection, readConfig, viewKind } from "../calendar/store.js";
 import { type AllDayView, allDayTile } from "../render/all-day.js";
 import type { KeyFlash } from "../render/key.js";
 import { PRIVACY_PANE, type System } from "../system.js";
@@ -182,13 +182,17 @@ export class AllDayController {
 		void opening.then((ok) => ok || this.#flash(id, { text: "NO APP", ok: false }));
 	}
 
-	/** First placement: the person's own calendars, as for Next Event keys. */
+	/**
+	 * First placement: the person's own calendars, as for Next Event keys, but
+	 * read-only ones too: Birthdays and holiday calendars are what these keys
+	 * are for.
+	 */
 	async ensureDefaultSelection(id: string): Promise<void> {
 		const inst = this.#instances.get(id);
-		if (!inst || inst.cfg.configured) return;
-		const calendars = await this.#opts.store.listCalendars();
-		if (calendars.length === 0 || !this.#instances.has(id)) return;
-		inst.cfg = { ...inst.cfg, configured: true, calendarIds: defaultCalendarIds(calendars) };
+		if (!inst || !needsSelection(inst.cfg)) return;
+		const ids = initialSelection(inst.cfg, await this.#opts.store.listCalendars(), { readOnly: true });
+		if (!ids || !this.#instances.has(id)) return;
+		inst.cfg = { ...inst.cfg, configured: true, selectionVersion: 2, calendarIds: ids };
 		await inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings failed: ${err}`));
 		this.#opts.store.setSelection(id, inst.cfg.calendarIds);
 		this.render();
@@ -199,7 +203,7 @@ export class AllDayController {
 		const ids = calendarIds.filter((c) => typeof c === "string");
 		for (const key of this.#rowOf(id)) {
 			const inst = this.#instances.get(key)!;
-			inst.cfg = { ...inst.cfg, configured: true, calendarIds: [...ids] };
+			inst.cfg = { ...inst.cfg, configured: true, selectionVersion: 2, calendarIds: [...ids] };
 			inst.handle.setSettings(inst.cfg).catch((err) => this.#opts.log.error(`save settings for ${key} failed: ${err}`));
 			this.#opts.store.setSelection(key, inst.cfg.calendarIds);
 		}
@@ -324,14 +328,15 @@ export class AllDayController {
 		const today = day.offset === 0;
 
 		// Without calendar data, the first key explains why; the rest only name their day.
-		switch (state.kind) {
+		const kind = viewKind(state.kind, this.#instances.get(id)!.cfg);
+		switch (kind) {
 			case "booting":
 			case "needs-consent":
 			case "requesting":
 			case "denied":
 			case "no-calendars":
 			case "misconfigured":
-				return today ? { kind: state.kind } : { kind: "waiting", label, today };
+				return today ? { kind } : { kind: "waiting", label, today };
 			case "error":
 				if (state.lastProbeAt === 0) return today ? { kind: "error" } : { kind: "waiting", label, today };
 				break;

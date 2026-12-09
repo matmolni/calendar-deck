@@ -18,10 +18,12 @@ import {
 	type CalendarStore,
 	type Config,
 	DEFAULT_CONFIG,
-	defaultCalendarIds,
+	initialSelection,
+	needsSelection,
 	occurrenceKey,
 	readConfig,
 	shapeEvents,
+	viewKind,
 } from "../calendar/store.js";
 import type { Announcer } from "../announce.js";
 import { PRIVACY_PANE, type System } from "../system.js";
@@ -92,28 +94,11 @@ export class NextEventDial extends SingletonAction<Settings> {
 		this.#store.onChange(() => this.#renderAll());
 	}
 
-	/**
-	 * Copies the pre-per-dial global settings onto every visible dial. Needed
-	 * because a dial that had already written its own (defaulted) settings never
-	 * reaches the adoption path in #ensureDefaultSelection.
-	 */
-	async adoptLegacySettings(): Promise<string> {
-		const legacy = readConfig(await streamDeck.settings.getGlobalSettings<Partial<Config>>());
-		if (!legacy.configured) return "no previous global settings to adopt";
-		for (const inst of this.#instances.values()) {
-			inst.cfg = { ...legacy };
-			await inst.action.setSettings(inst.cfg);
-			this.#store.setSelection(inst.action.id, legacy.calendarIds);
-			this.#renderOne(inst, true);
-		}
-		return `adopted ${legacy.calendarIds.length} calendars onto ${this.#instances.size} dial(s)`;
-	}
-
 	/** What each dial is configured with, for the `dump` deep link. */
 	describe(): string[] {
 		return [...this.#instances.values()].map(
 			(i) =>
-				`  dial ${i.action.id.slice(0, 8)} calendars=${i.cfg.calendarIds.length || "all"} ` +
+				`  dial ${i.action.id.slice(0, 8)} calendars=${i.cfg.calendarIds.length} ` +
 				`dedupe=${i.cfg.dedupe} hideFree=${i.cfg.hideFree} showRunning=${i.cfg.showRunning} ` +
 				`sound=${i.cfg.sound ? i.cfg.soundName : "off"} autoReturn=${i.cfg.autoReturnSec}s blink=${i.cfg.blink}`,
 		);
@@ -280,32 +265,17 @@ export class NextEventDial extends SingletonAction<Settings> {
 	}
 
 	/**
-	 * First run for this dial: an empty selection means "all calendars", which on
-	 * a machine with delegated colleague calendars surfaces other people's
-	 * events. Pick the user's own calendars so a freshly placed dial is useful
-	 * straight away. Own = writable and not a delegated "Name (Name)" share.
+	 * First run for this dial: pick the user's own calendars rather than all of
+	 * them, which on a machine with delegated colleague calendars surfaces other
+	 * people's events. Also carries a pre-1.0 "nothing ticked" (every calendar) over.
 	 */
 	async #ensureDefaultSelection(inst: Inst): Promise<void> {
-		if (inst.cfg.configured) return;
-
-		// Settings used to be global. Adopt an existing configuration rather than
-		// resetting a dial that was already set up before the move to per-dial
-		// settings.
-		const legacy = readConfig(await streamDeck.settings.getGlobalSettings<Partial<Config>>());
-		if (legacy.configured) {
-			streamDeck.logger.info(`adopting previous global settings for this dial (${legacy.calendarIds.length} calendars)`);
-			inst.cfg = legacy;
-			await inst.action.setSettings(inst.cfg);
-			this.#store.setSelection(inst.action.id, legacy.calendarIds);
-			this.#renderOne(inst, true);
-			return;
-		}
-
+		if (!needsSelection(inst.cfg)) return;
 		const calendars = await this.#store.listCalendars();
-		if (calendars.length === 0) return;
-		const picked = defaultCalendarIds(calendars);
-		streamDeck.logger.info(`new dial: defaulting to ${picked.length} of ${calendars.length} calendars`);
-		inst.cfg = { ...inst.cfg, configured: true, calendarIds: picked };
+		const picked = initialSelection(inst.cfg, calendars);
+		if (!picked) return;
+		streamDeck.logger.info(`dial: showing ${picked.length} of ${calendars.length} calendars`);
+		inst.cfg = { ...inst.cfg, configured: true, selectionVersion: 2, calendarIds: picked };
 		await inst.action.setSettings(inst.cfg);
 		this.#store.setSelection(inst.action.id, picked);
 		this.#renderOne(inst, true);
@@ -373,7 +343,11 @@ export class NextEventDial extends SingletonAction<Settings> {
 	 */
 	#viewFor(inst: Inst): CalendarState {
 		const state = this.#store.getState();
-		return { ...state, events: shapeEvents(state.events, inst.cfg, this.#store.now()) };
+		return {
+			...state,
+			kind: viewKind(state.kind, inst.cfg),
+			events: shapeEvents(state.events, inst.cfg, this.#store.now()),
+		};
 	}
 
 	#resolveIndex(inst: Inst): number {

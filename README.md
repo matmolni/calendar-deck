@@ -101,8 +101,8 @@ birthdays, trips, days off.
   first and last day.
 - **One day:** below the title is the event's calendar.
 - **Nothing on:** a faint calendar page with the date.
-- **Hold** the key to open your calendar app on the event shown, or what the
-  *Tap* setting says.
+- **Hold** the key to open your calendar app on the event shown, or what its
+  *Hold* setting says.
 
 **Rows of days.** Put several All-Day Events keys next to each other and they
 count off days: the first is today, the next tomorrow, and the ones after are
@@ -135,8 +135,10 @@ the way Next Event keys do, and the two kinds can share a page.
 Each key and dial has its own settings; keys in a row share theirs.
 
 - **Calendars.** *Choose…* opens a window with a search box, the calendars
-  grouped by account, and all/none per account. At first only your own
-  calendars are selected, not ones colleagues share with you. For a key in a
+  grouped by account, *Select all*, *Clear all*, and all/none per account. A
+  key or dial shows only the calendars ticked. At first your own calendars are
+  ticked, not ones colleagues share with you; an All-Day Events key also gets
+  Birthdays and holiday calendars. For a key in a
   row, *Also change the other keys in this row* (on by default) keeps the row
   together.
 - **Collapse duplicates.** The same event on several calendars shows once,
@@ -157,7 +159,7 @@ Each key and dial has its own settings; keys in a row share theirs.
 
 Next Event keys and the dial count down to timed events; all-day events show
 on All-Day Events keys. Their settings are the calendars, *Collapse
-duplicates* and *Tap*; events marked "Free" are always shown there, since
+duplicates* and *Hold*; events marked "Free" are always shown there, since
 holidays and birthdays usually are.
 
 ## Credits

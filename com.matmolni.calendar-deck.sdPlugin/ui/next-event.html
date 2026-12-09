@@ -117,7 +117,7 @@
 		</div>
 
 		<div>
-			<h2>Tap</h2>
+			<h2 id="tapHeading">Tap</h2>
 			<div class="row">
 				<label for="tapAction" id="tapLabel">Tapping the touch strip opens</label>
 				<select id="tapAction">
@@ -172,7 +172,7 @@
 		<p class="hint all-day-only" hidden>
 			The key shows its day's all-day events one at a time; when there are several, the dots on its sides show
 			which one, and a tap shows the next.
-			A hold opens what is set under Tap. All-Day keys on the
+			A hold opens what is set under Hold. All-Day keys on the
 			same page with the same calendars form a row: the first shows today, the next tomorrow, then the days after,
 			left to right, top to bottom. A key you add takes the settings of the key nearest to it.
 		</p>
@@ -186,6 +186,7 @@
 			let config = {
 				configured: false,
 				calendarIds: [],
+				selectionVersion: 2,
 				dedupe: true,
 				hideFree: true,
 				roomBaseUrl: "",
@@ -212,8 +213,6 @@
 			let pageSize = 0;
 			/** False until the plugin reports the calendar list, so we don't persist an empty selection. */
 			let listLoaded = false;
-			/** True once this action's own (or the migrated legacy) settings arrived. */
-			let adopted = false;
 			/** The calendar picker window, while it is open. */
 			let picker = null;
 
@@ -221,6 +220,7 @@
 
 			function normalise() {
 				if (!Array.isArray(config.calendarIds)) config.calendarIds = [];
+				if (typeof config.selectionVersion !== "number") config.selectionVersion = config.configured ? 1 : 2;
 				if (!Array.isArray(config.extraHosts)) config.extraHosts = [];
 			}
 
@@ -315,6 +315,7 @@
 					}
 					config.calendarIds = next;
 					config.configured = true;
+					config.selectionVersion = 2;
 					persist();
 					renderSummary();
 				},
@@ -348,19 +349,26 @@
 					return;
 				}
 				if (calendars.length === 0) {
-					$("cal-summary").textContent = "No calendars available.";
+					const noAccess = authKind === "needs-consent" || authKind === "denied";
+					$("cal-summary").textContent = noAccess ? "Allow calendar access to choose calendars." : "No calendars available.";
 					$("cal-sources").textContent = "";
 					return;
 				}
 				const chosen = calendars.filter((c) => config.calendarIds.includes(c.id));
-				const sources = new Set(calendars.map((c) => c.source)).size;
+				const what = controller === "Keypad" ? "key" : "dial";
 				$("cal-summary").innerHTML = "";
 				const strong = document.createElement("b");
-				strong.textContent = chosen.length === 0 ? "All calendars" : `${chosen.length} of ${calendars.length}`;
+				if (chosen.length === 0) {
+					strong.textContent = "No calendars";
+					$("cal-summary").append(strong, document.createTextNode(` chosen, so this ${what} shows nothing.`));
+					$("cal-sources").textContent = "";
+					return;
+				}
+				const sources = new Set(chosen.map((c) => c.source)).size;
+				strong.textContent = chosen.length === calendars.length ? `All ${chosen.length}` : `${chosen.length} of ${calendars.length}`;
 				$("cal-summary").append(strong, document.createTextNode(` calendars, in ${sources} account${sources === 1 ? "" : "s"}`));
 				const names = chosen.slice(0, 3).map((c) => c.name);
-				$("cal-sources").textContent =
-					chosen.length === 0 ? "" : names.join(", ") + (chosen.length > 3 ? ` and ${chosen.length - 3} more` : "");
+				$("cal-sources").textContent = names.join(", ") + (chosen.length > 3 ? ` and ${chosen.length - 3} more` : "");
 			}
 
 			// ------------------------------------------------------------ the rest
@@ -386,19 +394,24 @@
 				renderTap();
 			}
 
-			const TAP_HINTS = {
-				calendar:
-					"The default calendar app, as chosen in Calendar › Settings › General; that is Calendar unless you changed it. Calendar opens on the event shown, unless it is a repeating event.",
-				app: "Pick an app, or Other… to choose one anywhere on this Mac. Until one is picked, a tap opens your calendar app.",
-				url: "A web page such as your calendar on the web, or an app link. Left empty, a tap opens your calendar app.",
-				none: "A tap does nothing.",
-			};
+			/** On All-Day keys a tap steps through the day's events, so a hold opens instead. */
+			function tapHint(action) {
+				const gesture = allDay ? "a hold" : "a tap";
+				const Gesture = allDay ? "A hold" : "A tap";
+				return {
+					calendar:
+						"The default calendar app, as chosen in Calendar › Settings › General; that is Calendar unless you changed it. Calendar opens on the event shown, unless it is a repeating event.",
+					app: `Pick an app, or Other… to choose one anywhere on this Mac. Until one is picked, ${gesture} opens your calendar app.`,
+					url: `A web page such as your calendar on the web, or an app link. Left empty, ${gesture} opens your calendar app.`,
+					none: `${Gesture} does nothing.`,
+				}[action] ?? "";
+			}
 
 			function renderTap() {
 				const action = $("tapAction").value;
 				$("tapAppRow").hidden = action !== "app";
 				$("tapUrl").hidden = action !== "url";
-				$("tapHint").textContent = TAP_HINTS[action] ?? "";
+				$("tapHint").textContent = tapHint(action);
 				if (action === "app") {
 					requestApps();
 					renderApps();
@@ -554,42 +567,24 @@
 				for (const el of document.querySelectorAll(".events-only")) el.hidden = allDay;
 				for (const el of document.querySelectorAll(".all-day-only")) el.hidden = !allDay;
 				if (onKey) $("tapLabel").textContent = allDay ? "Holding the key opens" : "Tapping the key opens";
+				$("tapHeading").textContent = allDay ? "Hold" : "Tap";
+				renderTap();
 
 				websocket = new WebSocket(`ws://127.0.0.1:${inPort}`);
 				websocket.onopen = () => {
 					websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));
 					send("getSettings");
-					// Settings used to be global; read them once so an existing
-					// configuration carries over to this dial instead of being lost.
-					send("getGlobalSettings");
 					sendToPlugin({ event: "getCalendars" });
 				};
 				websocket.onmessage = (msg) => {
 					const data = JSON.parse(msg.data);
 					if (data.event === "didReceiveSettings") {
 						const own = data.payload?.settings ?? {};
-						if (own.configured) {
-							config = { ...config, ...own };
-							adopted = true;
-						}
+						if (own.configured) config = { ...config, ...own, selectionVersion: own.selectionVersion };
 						normalise();
 						applyConfig();
 						renderSummary();
 						notifyPicker();
-						return;
-					}
-					if (data.event === "didReceiveGlobalSettings") {
-						// Migration only: never overwrite this action's own settings.
-						const legacy = data.payload?.settings ?? {};
-						if (!adopted && legacy.configured) {
-							config = { ...config, ...legacy };
-							adopted = true;
-							normalise();
-							applyConfig();
-							renderSummary();
-							persist();
-							notifyPicker();
-						}
 						return;
 					}
 					if (data.event === "sendToPropertyInspector" && data.payload?.event === "placement") {
@@ -616,12 +611,18 @@
 								"Calendar access is denied for Stream Deck. Enable it under Privacy & Security → Calendars.";
 						}
 						// The plugin picks the first-run default; only step in if it could not.
+						// All-Day keys include read-only calendars (Birthdays, holidays).
 						if (!config.configured && calendars.length > 0) {
-							config.calendarIds = calendars
-								.filter((c) => c.writable && !/\(/.test(c.name))
-								.map((c) => c.id);
+							const own = calendars.filter((c) => (allDay || c.writable) && !/\(/.test(c.name));
+							config.calendarIds = (own.length > 0 ? own : calendars).map((c) => c.id);
 							config.configured = true;
+							config.selectionVersion = 2;
 						}
+						// Before 1.0, nothing ticked meant every calendar.
+						if (config.selectionVersion < 2 && config.calendarIds.length === 0 && calendars.length > 0) {
+							config.calendarIds = calendars.map((c) => c.id);
+						}
+						if (calendars.length > 0) config.selectionVersion = 2;
 						listLoaded = true;
 						persist();
 						renderSummary();

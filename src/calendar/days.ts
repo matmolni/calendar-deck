@@ -42,11 +42,8 @@ export function dayLabel(dayMs: number, offset: number): string {
  * birthdays are mostly marked free, and they are what these keys are for.
  */
 export function shapeAllDay(raw: readonly AllDayEvent[], cfg: Pick<Config, "calendarIds" | "dedupe">): AllDayEvent[] {
-	let kept = raw.filter((e) => e.rsvp !== "declined");
-	if (cfg.calendarIds.length > 0) {
-		const wanted = new Set(cfg.calendarIds);
-		kept = kept.filter((e) => wanted.has(e.calId) || e.calId === SAMPLE_CALENDAR);
-	}
+	const wanted = new Set(cfg.calendarIds);
+	const kept = raw.filter((e) => e.rsvp !== "declined" && (wanted.has(e.calId) || e.calId === SAMPLE_CALENDAR));
 	if (!cfg.dedupe) return [...kept];
 	const byKey = new Map<string, AllDayEvent>();
 	for (const e of kept) {
