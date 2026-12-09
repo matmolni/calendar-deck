@@ -14,6 +14,27 @@ export type TapDeps = {
 };
 
 /**
+ * The dial's gesture hints in Stream Deck. The touch hint follows the tap
+ * setting; a field left out is not shown, so "nothing" shows none.
+ */
+export function dialTriggers(
+	cfg: Pick<Config, "tapAction" | "tapApp" | "tapUrl">,
+): { rotate: string; push: string; touch?: string } {
+	const base = { rotate: "Browse events", push: "Join meeting" };
+	switch (cfg.tapAction) {
+		case "none":
+			return base;
+		case "app":
+			if (cfg.tapApp.trim()) return { ...base, touch: "Open app" };
+			break;
+		case "url":
+			if (tapLink(cfg.tapUrl)) return { ...base, touch: "Open link" };
+			break;
+	}
+	return { ...base, touch: "Open calendar" };
+}
+
+/**
  * Open what `cfg` says a tap opens. Null when it opens nothing (tapAction
  * "none"); otherwise false once it is clear the app it names is missing.
  */

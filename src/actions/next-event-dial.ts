@@ -28,7 +28,7 @@ import {
 import type { Announcer } from "../announce.js";
 import { PRIVACY_PANE, type System } from "../system.js";
 import { openMeetingLink, pickMeetingLink, WEB_HOLD_MS } from "../links.js";
-import { runTap } from "../tap.js";
+import { dialTriggers, runTap } from "../tap.js";
 import {
 	buildFeedback,
 	DEFAULT_TITLE_TIMING,
@@ -131,7 +131,7 @@ export class NextEventDial extends SingletonAction<Settings> {
 		streamDeck.logger.trace(`appear action=${ev.action.id} instances=${this.#instances.size}`);
 
 		await ev.action.setFeedbackLayout("layouts/next-event.json");
-		await ev.action.setTriggerDescription({ rotate: "Browse events", push: "Join meeting" });
+		await ev.action.setTriggerDescription(dialTriggers(inst.cfg));
 
 		this.#store.setSelection(ev.action.id, inst.cfg.calendarIds);
 		this.#store.setVisible(true);
@@ -259,7 +259,10 @@ export class NextEventDial extends SingletonAction<Settings> {
 	override onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): void {
 		const inst = this.#instances.get(ev.action.id);
 		if (!inst) return;
+		const before = JSON.stringify(dialTriggers(inst.cfg));
 		inst.cfg = readConfig(ev.payload.settings);
+		const triggers = dialTriggers(inst.cfg);
+		if (JSON.stringify(triggers) !== before && ev.action.isDial()) void ev.action.setTriggerDescription(triggers);
 		this.#store.setSelection(ev.action.id, inst.cfg.calendarIds);
 		this.#renderOne(inst, true);
 	}

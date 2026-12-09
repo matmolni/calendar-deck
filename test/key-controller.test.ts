@@ -7,7 +7,7 @@ import { type KeyHandle, KeyController, LONG_PRESS_MS, type StoreLike } from "..
 import { WEB_HOLD_MS } from "../src/links.js";
 import { svgOf } from "../src/lib/svg.js";
 import { calendarEventUrl, type System } from "../src/system.js";
-import { calendarEventId, tapLink } from "../src/tap.js";
+import { calendarEventId, dialTriggers, tapLink } from "../src/tap.js";
 
 const NOW = Date.parse("2026-03-02T10:00:00");
 
@@ -572,4 +572,15 @@ test("calendars changed for one key only are not passed on", () => {
 	keys.updateSettings("k2", { configured: true, calendarIds: ["home"] });
 	assert.equal(saved.has("k1"), false);
 	assert.equal(keys.rowSize("k1"), 1);
+});
+
+test("the dial's touch hint says what a tap on the strip opens", () => {
+	const tap = (over: Partial<{ tapAction: "calendar" | "app" | "url" | "none"; tapApp: string; tapUrl: string }>) =>
+		dialTriggers({ tapAction: "calendar", tapApp: "", tapUrl: "", ...over }).touch;
+	assert.equal(tap({}), "Open calendar");
+	assert.equal(tap({ tapAction: "app", tapApp: "/Applications/Fantastical.app" }), "Open app");
+	assert.equal(tap({ tapAction: "app" }), "Open calendar", "no app picked yet");
+	assert.equal(tap({ tapAction: "url", tapUrl: "calendar.google.com" }), "Open link");
+	assert.equal(tap({ tapAction: "none" }), undefined);
+	assert.deepEqual(Object.keys(dialTriggers({ tapAction: "none", tapApp: "", tapUrl: "" })), ["rotate", "push"]);
 });
